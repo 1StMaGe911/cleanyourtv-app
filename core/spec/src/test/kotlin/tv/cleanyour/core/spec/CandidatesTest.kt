@@ -23,7 +23,7 @@ class CandidatesTest {
     private val candidateDir = File(Fixtures.repoRoot, "core/spec/candidates")
     private val candidateMeta = File(candidateDir, "candidate-meta.json")
     private val ids = listOf(
-        "aurzen-boomair", "haier-android-tv-nippori", "sharp-aquos-tve19a", "smarttech-apollo-premium4k", "xiaomi-mitv4i-magnolia",
+        "aurzen-boomair", "haier-android-tv-nippori", "leran-32sn4500", "sharp-aquos-tve19a", "smarttech-apollo-premium4k", "xiaomi-mitv4i-magnolia",
     )
 
     private fun without() = ProfileConverter.convert(examples, meta, "b06ab21", unconverted)
@@ -122,6 +122,35 @@ class CandidatesTest {
         assertIs<ProfileResolution.None>(source.resolve(boomair))
         // Without consent wiring (the release graph before the test build), never a candidate.
         assertIs<ProfileResolution.BrandSureSet>(BundledProfileSource(bundle).resolve(magnolia))
+    }
+
+    @Test fun leran325n4500CandidateMatchesItsReportedFirmwareAndKeeps2048OwnerChoice() = runBlocking<Unit> {
+        val (bundle, problems) = with()
+        assertEquals(emptyList(), problems)
+        val facts = facts("LERAN", "32SN4500", "32SN4500.PT320AT02-5", 30).copy(
+            fingerprint = "LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/RP1A.200720.011/4324037039:user/dev-keys"
+        )
+        val candidate = BundledProfileSource(bundle).candidateFor(facts)
+        assertEquals("leran-32sn4500", candidate?.id)
+        assertTrue(candidate!!.isCandidate)
+        assertEquals(listOf("com.yandex.tv.home"), candidate.stockLaunchers.map { it.pkg.value })
+        assertTrue("com.awsmvision.filepulse" in candidate.neverDisable.map { it.value })
+        assertTrue("com.stb.factorymenu" in candidate.neverDisable.map { it.value })
+        assertTrue("com.yandex.tv.home" in candidate.neverDisable.map { it.value })
+        val game = PackageName("es.tvgam.two048maniac.ykz")
+        assertTrue(game !in candidate.neverDisable)
+        assertTrue(candidate.groups.any { group ->
+            group.default == GroupDefault.ASK && game in group.packages.map { it.name }
+        }, "2048 must be offered for owner choice, never switched off by default")
+
+        var consent = false
+        val source = BundledProfileSource(bundle, CandidateConsent { consent })
+        assertIs<ProfileResolution.None>(source.resolve(facts))
+        consent = true
+        val chosen = source.resolve(facts)
+        assertIs<ProfileResolution.Exact>(chosen)
+        assertEquals("leran-32sn4500", chosen.profile.id)
+        assertTrue(chosen.profile.isCandidate)
     }
 
     // Safety: what a candidate switches off by default passes the same rules a shipped list does
