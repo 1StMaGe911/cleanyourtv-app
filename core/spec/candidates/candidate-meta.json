@@ -356,9 +356,6 @@
           "category": "preloads",
           "ask": true
         }
-      },
-      "leftOut": {
-        "com.yandex.android.advid": "Keep protected; included only as a parser anchor, not a cleanup suggestion."
       }
     }
   }
