@@ -312,23 +312,51 @@
         "com.yandex.tv.services.platform",
         "com.yandex.tv.services.privileged",
         "com.yandex.tv.setupwizard",
-        "com.yandex.tv.alice"
+        "com.yandex.tv.alice",
+        "com.awsmvision.filepulse",
+        "com.stb.factorymenu",
+        "com.yandex.tv.vendor.config",
+        "com.yandex.tv.input.efir",
+        "com.yandex.tv.live",
+        "com.yandex.tv.music",
+        "com.yandex.tv.videoplayer",
+        "com.yandex.tv.webplayer",
+        "com.yandex.tv.ytplayer",
+        "com.yandex.browser.tv",
+        "com.yandex.devices.appstore",
+        "com.yandex.devices.farm.companion",
+        "com.yandex.devices.player",
+        "com.yandex.io.sdk",
+        "com.yandex.launcher.updaterapp",
+        "com.yandex.prebuiltstub",
+        "com.yandex.server.SystemExtensionService",
+        "com.yandex.webview",
+        "com.mediatek.android.leanbacklauncher.partnercustomizer",
+        "com.mediatek.androidbox",
+        "com.mediatek.loadingequalizer",
+        "com.mediatek.network",
+        "com.mediatek.tvinput"
       ],
       "suggestedDock": [],
       "tested": {
-        "by": "Drafted from owner-provided LERAN 32SN4500 report; not reboot-tested",
+        "by": "Drafted from owner-provided full LERAN 32SN4500 inventory; not reboot-tested",
         "firmware": "4324037039",
         "daysLivedWith": null,
         "rebootTested": false,
         "candidate": true
       },
       "groups": {
-        "": {
-          "category": "tracking",
-          "ask": false
+        "Optional preinstalled game (owner choice)": {
+          "category": "preloads",
+          "ask": true
         }
       },
-      "packages": {},
+      "packages": {
+        "es.tvgam.two048maniac.ykz": {
+          "category": "preloads",
+          "ask": true
+        }
+      },
       "leftOut": {
         "com.yandex.android.advid": "Keep protected; included only as a parser anchor, not a cleanup suggestion."
       }
