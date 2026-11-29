@@ -2,8 +2,10 @@
 # Device: 32SN4500.PT320AT02-5
 # Fingerprint: LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/RP1A.200720.011/4324037039:user/dev-keys
 # Stock Home: com.yandex.tv.home/.HomeActivity
-# This candidate intentionally contains no cleanup actions. It exists to identify the exact
-# firmware and protect its Yandex TV services until a full package inventory and reboot test.
-# Parser anchor only; profile-meta.json leaves this package out and neverDisable protects it.
+# Candidate only: this profile is not a tested production cleanup list.
+# Yandex TV, CVTE and MediaTek platform services are deliberately kept out.
+# The only listed app is an optional game and requires the owner's explicit selection.
+# FilePulse and Factory Menu are protected; VK, ivi and RUTUBE are not cleanup suggestions.
 
-com.yandex.android.advid
+# Optional preinstalled game (owner choice)
+es.tvgam.two048maniac.ykz
