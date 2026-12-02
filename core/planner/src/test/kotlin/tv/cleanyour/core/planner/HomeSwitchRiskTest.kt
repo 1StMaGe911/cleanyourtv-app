@@ -751,4 +751,42 @@ class HomeSwitchRiskTest {
         assertTrue(!bySet.covers(shandao.copy(sdk = 34)))
         assertTrue(!bySet.copy(excludedDevices = setOf("shandao")).covers(shandao), "a set held out stays out")
     }
+    @Test fun leranCandidateHomeTrialIsRestrictedToTheExactYandexFirmware() {
+        val yandex = Component(PackageName("com.yandex.tv.home"), ".HomeActivity")
+        val fallback = Component(PackageName("com.android.tv.settings"), ".system.FallbackHome")
+        val fingerprint = "LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/RP1A.200720.011/4324037039:user/dev-keys"
+        val f = tv.facts.copy(
+            brand = "LERAN", manufacturer = "LERAN", model = "32SN4500",
+            device = "32SN4500.PT320AT02-5", sdk = 30, fingerprint = fingerprint
+        )
+        val base = PlannerFixtures.profile()
+        val candidate = base.copy(
+            id = "leran-32sn4500",
+            match = tv.cleanyour.core.model.ProfileMatch(
+                models = listOf("32SN4500"),
+                devices = listOf("32SN4500.PT320AT02-5"),
+                brand = "LERAN",
+                sdkMin = 30,
+                sdkMax = 30,
+                fingerprintPrefix = "LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/"
+            ),
+            stockLaunchers = listOf(yandex),
+            neverDisable = base.neverDisable + PackageName("com.yandex.tv.home"),
+            tested = TestedInfo("owner-provided diagnostics", "4324037039", null, false, candidate = true)
+        )
+        val leranSnapshot = noWizard.copy(
+            facts = f,
+            home = HomeResolution(yandex, listOf(HomeClaimant(yandex, 0), HomeClaimant(fallback, -1000)))
+        ).let { it.copy(contentHash = SnapshotCodec.hash(it)) }
+
+        assertTrue(HomeSwitchRisk.isLeran32Sn4500HomeTrial(f, candidate, leranSnapshot))
+        assertNull(HomeSwitchRisk.of(f, candidate, leranSnapshot, WizardWifi.UNKNOWN))
+        assertTrue(!HomeSwitchRisk.isLeran32Sn4500HomeTrial(
+            f.copy(model = "32SN4501"), candidate, leranSnapshot.copy(facts = f.copy(model = "32SN4501"))
+        ), "the exception must not match another model")
+        assertTrue(!HomeSwitchRisk.isLeran32Sn4500HomeTrial(
+            f.copy(fingerprint = "LERAN/other-build"), candidate, leranSnapshot
+        ), "the exception must not match another firmware")
+    }
+
 }
