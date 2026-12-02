@@ -458,7 +458,7 @@ class ManageMachine(
     // The session serializes shell calls and applies its package-manager safety guard.
     private suspend fun runTerminalCommand(tvId: TvId, raw: String) {
         val command = raw.trim()
-        if (command.isEmpty() || command.length > 512 || command.contains('\\n') || command.contains('\\r')) {
+        if (command.isEmpty() || command.length > 512 || command.contains('\n') || command.contains('\r')) {
             send(TerminalFinished(tvId, command.take(512), "Команда пустая, слишком длинная или содержит перенос строки.", true))
             return
         }
@@ -473,11 +473,11 @@ class ManageMachine(
             val output = buildString {
                 if (result.stdout.isNotBlank()) append(result.stdout.trimEnd())
                 if (result.stderr.isNotBlank()) {
-                    if (isNotEmpty()) append("\\n")
+                    if (isNotEmpty()) append("\n")
                     append("[stderr] ").append(result.stderr.trimEnd())
                 }
                 if (result.exit != 0) {
-                    if (isNotEmpty()) append("\\n")
+                    if (isNotEmpty()) append("\n")
                     append("[exit ").append(result.exit).append("]")
                 }
                 if (isEmpty()) append("Команда выполнена без вывода.")
