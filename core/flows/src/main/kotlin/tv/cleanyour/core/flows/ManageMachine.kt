@@ -13,6 +13,7 @@ import tv.cleanyour.core.model.DebugState
 import tv.cleanyour.core.model.Level
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.model.TvId
+import tv.cleanyour.core.model.HomeResolution
 import tv.cleanyour.core.planner.HomeHelper
 import tv.cleanyour.core.planner.PutBackAdvice
 import tv.cleanyour.core.session.SessionHold
@@ -61,6 +62,8 @@ data class TvCard(
 
 data class InstalledAppRow(val packageName: String, val label: String?, val system: Boolean, val enabled: String, val versionCode: Long)
 
+data class HomeDiagnostic(val resolution: HomeResolution, val packageStates: Map<String, String>, val capturedAtMs: Long)
+
 data class ManageState(
     val cards: List<TvCard> = emptyList(),
     val selected: TvId? = null,
@@ -70,6 +73,9 @@ data class ManageState(
     val addOns: Boolean = true,       // STORES-PLAN 1: the "Cards and modules" row (off in the Play build)
     val switchingHome: Boolean = false,   // 0.4.6: the wizard Home row's "Switch it back on" is running
     val healthEnabled: Boolean = false,
+    val homeDiagnosticsLoading: Boolean = false,
+    val homeDiagnostics: HomeDiagnostic? = null,
+    val homeDiagnosticsError: Boolean = false,
     val healthLoading: Boolean = false,
     val health: tv.cleanyour.core.probe.DeviceHealth? = null,
     val healthError: Boolean = false,
@@ -115,6 +121,7 @@ sealed interface ManageIntent {
     // 0.4.8 (PLAN item 4): Manage is on screen (the app came back, or a page above it closed) or left it.
     data object Resumed : ManageIntent
     data object Paused : ManageIntent
+    data object CheckHomeDiagnostics : ManageIntent
     data object CheckHealth : ManageIntent
     data object CheckNetworkDiagnostics : ManageIntent
     data object CheckStartupReceivers : ManageIntent
@@ -136,6 +143,9 @@ class ManageMachine(
     private data class WizardHomeRead(val tvId: TvId, val applies: Boolean, val stockBack: Boolean = false)
     private data class SwitchingHome(val on: Boolean)
     private data class RestartsRead(val tvId: TvId, val tally: RestartTally)
+    private data object HomeDiagnosticsLoading
+    private data class HomeDiagnosticsLoaded(val tvId: TvId, val diagnostic: HomeDiagnostic)
+    private data class HomeDiagnosticsFailed(val tvId: TvId)
     private data object HealthLoading
     private data class HealthLoaded(val health: tv.cleanyour.core.probe.DeviceHealth)
     private data object HealthFailed
@@ -327,12 +337,15 @@ class ManageMachine(
             state.copy(cards = event.cards, selected = selected, loading = false,
                 offline = cur != null && cur.debugging == DebugState.ON && cur.chip == ChipState.OFFLINE)
         }
-        is ManageIntent.Select -> state.copy(selected = event.tvId, healthLoading = false, health = null, healthError = false, networkDiagnosticsLoading = false, networkDiagnostics = null, networkDiagnosticsError = false, startupReceiversLoading = false, startupReceivers = null, startupReceiversError = false, installedApps = emptyList(), inventoryLoaded = false, appSizePackage = null, appSizeBytes = null, appSizeLoading = false, appSizeError = false, appLastUsedPackage = null, appLastUsedAtMs = null, appLastUsedLoading = false, appLastUsedError = false)
+        is ManageIntent.Select -> state.copy(selected = event.tvId, homeDiagnosticsLoading = false, homeDiagnostics = null, homeDiagnosticsError = false, healthLoading = false, health = null, healthError = false, networkDiagnosticsLoading = false, networkDiagnostics = null, networkDiagnosticsError = false, startupReceiversLoading = false, startupReceivers = null, startupReceiversError = false, installedApps = emptyList(), inventoryLoaded = false, appSizePackage = null, appSizeBytes = null, appSizeLoading = false, appSizeError = false, appLastUsedPackage = null, appLastUsedAtMs = null, appLastUsedLoading = false, appLastUsedError = false)
         is InventoryLoaded -> if (state.current?.id == event.tvId) state.copy(installedApps = event.apps, inventoryLoaded = true) else state
         is Thumb -> state.copy(cards = state.cards.map { if (it.id == event.tvId && event.png != null) it.copy(thumbnail = event.png) else it })
         Reconnecting -> state.copy(reconnecting = true)
         is WizardHomeRead -> state.copy(cards = state.cards.map { if (it.id == event.tvId) it.copy(wizardHome = event.applies, stockHomeBack = event.stockBack) else it })
         is SwitchingHome -> state.copy(switchingHome = event.on)
+        HomeDiagnosticsLoading -> state.copy(homeDiagnosticsLoading = true, homeDiagnosticsError = false)
+        is HomeDiagnosticsLoaded -> if (state.current?.id == event.tvId) state.copy(homeDiagnosticsLoading = false, homeDiagnostics = event.diagnostic, homeDiagnosticsError = false) else state
+        is HomeDiagnosticsFailed -> if (state.current?.id == event.tvId) state.copy(homeDiagnosticsLoading = false, homeDiagnosticsError = true) else state
         HealthLoading -> state.copy(healthLoading = true, healthError = false)
         is HealthLoaded -> state.copy(healthLoading = false, health = event.health, healthError = false)
         HealthFailed -> state.copy(healthLoading = false, healthError = true)
@@ -364,6 +377,7 @@ class ManageMachine(
             ManageIntent.Paused -> { visible = false; autoJob?.cancel(); releaseHold() }
             is ManageIntent.Select -> scope.launch { connected() }
             ManageIntent.RefreshThumbnail -> scope.launch { thumbnail() }
+            ManageIntent.CheckHomeDiagnostics -> if (id != null && !before.homeDiagnosticsLoading) scope.launch { checkHomeDiagnostics(id) }
             ManageIntent.CheckHealth -> if (id != null && !before.healthLoading) scope.launch { checkHealth(id) }
             ManageIntent.CheckNetworkDiagnostics -> if (id != null && !before.networkDiagnosticsLoading) scope.launch { checkNetworkDiagnostics(id) }
             ManageIntent.CheckStartupReceivers -> if (id != null && !before.startupReceiversLoading) scope.launch { checkStartupReceivers(id) }
@@ -395,6 +409,37 @@ class ManageMachine(
             .map { (pkg, info) -> InstalledAppRow(pkg.value, info.label, info.system, info.enabled.name, info.versionCode) }
             .sortedBy { (it.label ?: it.packageName).lowercase() }
         send(InventoryLoaded(tvId, apps))
+    }
+
+    // Read-only HOME diagnostics: asks Package Manager who currently handles HOME and
+    // reports known launcher/recovery package states from the latest inventory. No TV state is written.
+    private suspend fun checkHomeDiagnostics(id: TvId) {
+        send(HomeDiagnosticsLoading)
+        val session = d.access.live(id)
+        if (session == null) {
+            send(HomeDiagnosticsFailed(id))
+            return
+        }
+        try {
+            val resolution = d.prober.homeNow(session)
+            val snapshot = d.snapshots.latest(id)
+            val watched = listOf(
+                "com.yandex.tv.home",
+                "com.android.tv.settings",
+                "com.android.tv.setupwraith",
+                "com.android.boot.fallbackhome",
+                "com.google.android.tvlauncher",
+                "com.google.android.apps.tv.launcherx",
+            )
+            val states = watched.associateWith { pkg ->
+                snapshot?.packages?.entries?.firstOrNull { it.key.value == pkg }?.value?.enabled?.name ?: "NOT_IN_LAST_INVENTORY"
+            }
+            send(HomeDiagnosticsLoaded(id, HomeDiagnostic(resolution, states, d.clock.nowMs())))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            send(HomeDiagnosticsFailed(id))
+        }
     }
 
     // A health sample is read-only and scoped to the currently selected live TV session.
