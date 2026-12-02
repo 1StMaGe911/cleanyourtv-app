@@ -104,6 +104,7 @@ private val titleTop = Modifier.padding(top = 20.dp)
 fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier: Modifier = Modifier) {
     val tv = state.current
     val locale = LocalConfiguration.current.locales[0]
+    var terminalCommand by rememberSaveable(tv?.id?.value) { mutableStateOf("") }
     ScreenScaffold(Glow.Tv, modifier, topBar = {
         CytTopBar(
             center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) },
@@ -162,6 +163,34 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
                     SectionLabel("Состояние системных лаунчеров и восстановления")
                     Body(diagnostic.packageStates.entries.joinToString("\n") { (pkg, status) -> "$pkg · $status" }, Modifier.padding(top = 4.dp))
                     Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(diagnostic.capturedAtMs))}. Только чтение — настройки и приложения не менялись.", Modifier.padding(top = 6.dp))
+                }
+                SectionLabel("ADB-терминал")
+                Body("Команды выполняются на выбранном телевизоре через активное ADB-подключение. Каждая команда запускается отдельно.", Modifier.padding(top = 4.dp))
+                CytTextField(terminalCommand, { terminalCommand = it.take(512) }, "Введите ADB Shell-команду")
+                PrimaryButton(
+                    if (state.terminalRunning) "Выполняется…" else "Выполнить",
+                    { onIntent(ManageIntent.RunTerminalCommand(terminalCommand)) },
+                    Modifier.padding(top = 8.dp),
+                    enabled = !state.terminalRunning && terminalCommand.isNotBlank() && !state.offline,
+                )
+                if (state.terminalRunning) LiveLine("Выполняем команду на телевизоре…")
+                if (state.terminalOutput.isNotBlank()) {
+                    SectionLabel("Результат")
+                    MonospaceBlock(listOf(state.terminalOutput), Modifier.padding(top = 4.dp))
+                }
+                SectionLabel("Быстрые команды")
+                listOf(
+                    "pm list packages -3",
+                    "getprop ro.build.version.release",
+                    "df -h /data",
+                ).forEach { command ->
+                    TertiaryButton(command, { onIntent(ManageIntent.RunTerminalCommand(command)) }, enabled = !state.terminalRunning && !state.offline)
+                }
+                if (state.terminalHistory.isNotEmpty()) {
+                    SectionLabel("История команд")
+                    state.terminalHistory.forEach { command ->
+                        TertiaryButton(command, { terminalCommand = command }, enabled = !state.terminalRunning)
+                    }
                 }
                 if (state.startupReceiversLoading) LiveLine(stringResource(R.string.manage_startup_reading))
                 if (state.startupReceiversError) Banner(stringResource(R.string.manage_startup_error), BannerTone.WARNING, Modifier.padding(top = 8.dp))
