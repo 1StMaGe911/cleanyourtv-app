@@ -556,6 +556,8 @@ fun SwitchedOffScreen(state: SwitchedOffState, onIntent: (SwitchedOffIntent) -> 
         }
         Gap(24.dp)
     }
+}
+
 @Composable
 private fun BetterBackOnGroup(g: OffGroup, busy: PackageName?, onIntent: (SwitchedOffIntent) -> Unit) {
     SectionLabel(stringResource(R.string.switchedoff_group_better))
