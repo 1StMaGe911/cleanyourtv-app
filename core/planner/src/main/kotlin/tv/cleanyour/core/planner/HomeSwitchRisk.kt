@@ -191,6 +191,10 @@ object HomeSwitchRisk {
         // beta4: a FallbackHome R0 does not take (r0Placeholder) holds the switch back on every path.
         vendorPlaceholderClaims(snapshot) -> Risk.VENDOR_HOME
         PatchWallFeeds.stayingOff(snapshot, journals, patchWallGoesOff).isNotEmpty() -> Risk.PATCHWALL_FEEDS
+        // Owner-approved, device-scoped LERAN trial: the exact Yandex HOME is retained as an
+        // enabled fallback. This is not a general candidate-profile exemption; all identity,
+        // HOME claimant and wizard checks below must match this one firmware.
+        isLeran32Sn4500HomeTrial(facts, profile, snapshot) -> null
         // Test build: a candidate list was never tried with the switch, so for the setup wizard it
         // counts as no profile at all (a wizard that is on stays on, so no switch). 0.4.6: R0 is for a
         // TV no list knows at all. beta4 (incident of 0.4.6-beta2, issues #945 and #1570): not for a
@@ -206,6 +210,28 @@ object HomeSwitchRisk {
             val risk = wizardWifiRisk(profile?.takeUnless { it.isCandidate }, snapshot, wizardWifi, r0 = blocker == null)
             if (risk != null && blocker == R0Blocker.OTHER_HOME) Risk.OTHER_HOME else risk
         }
+    }
+
+    // A narrowly-scoped experimental takeover for the owner's LERAN 32SN4500. The profile's
+    // neverDisable list protects Yandex Home, so DefaultPlanner keeps it installed AND enabled;
+    // this exception only permits setting Clean Your TV as preferred HOME after the launcher
+    // has passed its start check and the planner has armed its normal rollback watchdog.
+    internal fun isLeran32Sn4500HomeTrial(facts: DeviceFacts, profile: Profile?, snapshot: Snapshot): Boolean {
+        val stock = PackageName("com.yandex.tv.home")
+        val home = snapshot.home.resolved ?: return false
+        return profile?.id == "leran-32sn4500" && profile.isCandidate &&
+            facts.manufacturer.equals("LERAN", true) &&
+            facts.brand.equals("LERAN", true) &&
+            facts.model == "32SN4500" &&
+            facts.device == "32SN4500.PT320AT02-5" &&
+            facts.sdk == 30 &&
+            facts.fingerprint.startsWith("LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/") &&
+            profile.stockLaunchers.any { it.pkg == stock } &&
+            home.pkg == stock &&
+            snapshot.home.claimants.any { it.component.pkg == stock } &&
+            StockHome.of(snapshot, profile.stockLaunchers) != null &&
+            !StockHome.unknownAboveOurs(snapshot, profile.stockLaunchers) &&
+            homeWizards(profile, snapshot).isEmpty()
     }
 
     // beta3: what keeps a TV from R0, the first that applies (null: R0 lets it switch).
