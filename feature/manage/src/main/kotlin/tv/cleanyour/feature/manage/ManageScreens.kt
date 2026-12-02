@@ -614,13 +614,17 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
                 ListRow("Общая оценка", value = h.score?.let { "$it / 100" } ?: "Недостаточно данных")
                 h.score?.let { ProgressBar((it / 100f).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
                 ListDivider()
-                val ramKnown = h.totalRamMb != null && h.availableRamMb != null && h.totalRamMb > 0
-                ListRow("Оперативная память", value = if (ramKnown) "${h.availableRamMb} из ${h.totalRamMb} МБ свободно" else "Нет данных")
-                if (ramKnown) ProgressBar((h.availableRamMb!!.toFloat() / h.totalRamMb!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                val totalRam = h.totalRamMb
+                val availableRam = h.availableRamMb
+                val ramKnown = totalRam != null && availableRam != null && totalRam > 0
+                ListRow("Оперативная память", value = if (ramKnown) "$availableRam из $totalRam МБ свободно" else "Нет данных")
+                if (ramKnown) ProgressBar((availableRam!!.toFloat() / totalRam!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 ListDivider()
-                val storageKnown = h.totalStorageMb != null && h.availableStorageMb != null && h.totalStorageMb > 0
-                ListRow("Внутренняя память (/data)", value = if (storageKnown) "${h.availableStorageMb} из ${h.totalStorageMb} МБ свободно" else "Нет данных")
-                if (storageKnown) ProgressBar((h.availableStorageMb!!.toFloat() / h.totalStorageMb!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                val totalStorage = h.totalStorageMb
+                val availableStorage = h.availableStorageMb
+                val storageKnown = totalStorage != null && availableStorage != null && totalStorage > 0
+                ListRow("Внутренняя память (/data)", value = if (storageKnown) "$availableStorage из $totalStorage МБ свободно" else "Нет данных")
+                if (storageKnown) ProgressBar((availableStorage!!.toFloat() / totalStorage!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 ListDivider()
                 ListRow("Нагрузка CPU", value = h.cpuLoadAverage?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "Нет данных")
                 ListDivider()
