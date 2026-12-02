@@ -37,6 +37,16 @@ $pingExit
         assertTrue(result.warnings.isEmpty())
     }
 
+    @Test fun parsesStorageWhenVendorUsesDifferentDfHeader() {
+        val output = sample().replace(
+            "Filesystem     1K-blocks    Used Available Use% Mounted on",
+            "Filesystem Size Used Avail Use% Mounted on"
+        )
+        val result = DeviceHealthParser.parse(output)
+        assertEquals(3906, result.totalStorageMb)
+        assertEquals(976, result.availableStorageMb)
+    }
+
     @Test fun doesNotTreatLanRouteAsDefaultRoute() {
         val output = sample().replace("default via 192.0.2.1 dev wlan0", "__cyt_no_default_route__")
         val result = DeviceHealthParser.parse(output)
