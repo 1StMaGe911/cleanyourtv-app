@@ -385,6 +385,18 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
             LinkRow(stringResource(R.string.manage_add_tv), { onIntent(ManageIntent.SetUpAnother) }, chevron = false, minHeight = 56.dp)
         }
     }
+    pendingTerminalCommand?.let { command ->
+        AlertDialog(
+            onDismissRequest = { pendingTerminalCommand = null },
+            title = { Text("Команда может изменить настройки ТВ") },
+            text = { Text("Команда:\\n$command\\n\\nОна может отключить приложения или изменить системные параметры. Выполняй её только если понимаешь последствия.") },
+            confirmButton = {
+                TextButton(onClick = { pendingTerminalCommand = null; onIntent(ManageIntent.RunTerminalCommand(command)) }) { Text("Выполнить") }
+            },
+            dismissButton = { TextButton(onClick = { pendingTerminalCommand = null }) { Text("Отмена") } },
+        )
+    }
+}
 }
 
 // 0.4.8: the restart count's banner on Manage. Neither action writes to the TV: one opens the preview, the other the
@@ -545,20 +557,6 @@ fun SwitchedOffScreen(state: SwitchedOffState, onIntent: (SwitchedOffIntent) -> 
         }
         Gap(24.dp)
     }
-    pendingTerminalCommand?.let { command ->
-        AlertDialog(
-            onDismissRequest = { pendingTerminalCommand = null },
-            title = { Text("Команда может изменить настройки ТВ") },
-            text = { Text("Команда:\\n$command\\n\\nОна может отключить приложения или изменить системные параметры. Выполняй её только если понимаешь последствия.") },
-            confirmButton = {
-                TextButton(onClick = { pendingTerminalCommand = null; onIntent(ManageIntent.RunTerminalCommand(command)) }) { Text("Выполнить") }
-            },
-            dismissButton = { TextButton(onClick = { pendingTerminalCommand = null }) { Text("Отмена") } },
-        )
-    }
-}
-
-
 @Composable
 private fun BetterBackOnGroup(g: OffGroup, busy: PackageName?, onIntent: (SwitchedOffIntent) -> Unit) {
     SectionLabel(stringResource(R.string.switchedoff_group_better))
