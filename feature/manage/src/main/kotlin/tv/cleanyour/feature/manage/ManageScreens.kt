@@ -40,6 +40,7 @@ import tv.cleanyour.core.flows.LeftoversIntent
 import tv.cleanyour.core.flows.LeftoversState
 import tv.cleanyour.core.flows.ManageIntent
 import tv.cleanyour.core.flows.ManageSection
+import tv.cleanyour.core.flows.ManageSection
 import tv.cleanyour.core.flows.ManageState
 import tv.cleanyour.core.flows.Confirmations
 import tv.cleanyour.core.flows.OpenWrite
@@ -107,12 +108,6 @@ private val titleTop = Modifier.padding(top = 20.dp)
 fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier: Modifier = Modifier) {
     val tv = state.current
     val locale = LocalConfiguration.current.locales[0]
-    var terminalCommand by rememberSaveable(tv?.id?.value) { mutableStateOf("") }
-    var pendingTerminalCommand by rememberSaveable(tv?.id?.value) { mutableStateOf<String?>(null) }
-    fun submitTerminalCommand(command: String) {
-        val risky = Regex("(?i)(^|[;&|]\\s*)(pm\\s+(disable-user|disable|uninstall|clear|enable|set-home)|settings\\s+put|rm\\s+-|reboot|setprop|svc\\s+power)").containsMatchIn(command)
-        if (risky) pendingTerminalCommand = command else onIntent(ManageIntent.RunTerminalCommand(command))
-    }
     ScreenScaffold(Glow.Tv, modifier, topBar = {
         CytTopBar(
             center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) },
@@ -146,171 +141,9 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
             if (!tv.clean || tv.stockHomeBack) PrimaryButton(stringResource(R.string.manage_clean_again), { onIntent(ManageIntent.CleanAgain) }, Modifier.padding(top = 16.dp), guardObscured = false)
             else SecondaryButton(stringResource(R.string.manage_clean_again), { onIntent(ManageIntent.CleanAgain) }, Modifier.padding(top = 16.dp))
 
-            if (state.healthEnabled) {
-                // Read-only diagnostics: no settings or apps on the TV are changed.
-                SecondaryButton(stringResource(R.string.manage_health_check), { onIntent(ManageIntent.CheckHealth) }, Modifier.padding(top = 8.dp))
-                if (state.healthLoading) LiveLine(stringResource(R.string.manage_health_reading))
-                if (state.healthError) Banner(stringResource(R.string.manage_health_error), BannerTone.WARNING, Modifier.padding(top = 12.dp))
-                SecondaryButton(stringResource(R.string.manage_network_check), { onIntent(ManageIntent.CheckNetworkDiagnostics) }, Modifier.padding(top = 8.dp))
-                if (state.networkDiagnosticsLoading) LiveLine(stringResource(R.string.manage_network_reading))
-                if (state.networkDiagnosticsError) Banner(stringResource(R.string.manage_network_error), BannerTone.WARNING, Modifier.padding(top = 8.dp))
-                SecondaryButton(stringResource(R.string.manage_startup_check), { onIntent(ManageIntent.CheckStartupReceivers) }, Modifier.padding(top = 8.dp))
-                SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp))
-                if (state.homeDiagnosticsLoading) LiveLine("Читаем сведения о HOME и системных лаунчерах…")
-                if (state.homeDiagnosticsError) Banner("Не удалось получить данные о домашнем экране. Проверь подключение к телевизору.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
-                state.homeDiagnostics?.let { diagnostic ->
-                    SectionLabel("Диагностика домашнего экрана")
-                    val resolved = diagnostic.resolution.resolved?.let { "${it.pkg.value}/${it.cls}" } ?: "Не определён"
-                    Body("Назначенный HOME: $resolved", Modifier.padding(top = 4.dp))
-                    SectionLabel("Все приложения, претендующие на HOME")
-                    if (diagnostic.resolution.claimants.isEmpty()) {
-                        Body("Package Manager не вернул список претендентов.", Modifier.padding(top = 4.dp))
-                    } else {
-                        Body(diagnostic.resolution.claimants.joinToString("\n") { "${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}" }, Modifier.padding(top = 4.dp))
-                    }
-                    SectionLabel("Состояние системных лаунчеров и восстановления")
-                    Body(diagnostic.packageStates.entries.joinToString("\n") { (pkg, status) -> "$pkg · $status" }, Modifier.padding(top = 4.dp))
-                    Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(diagnostic.capturedAtMs))}. Только чтение — настройки и приложения не менялись.", Modifier.padding(top = 6.dp))
-                }
-                SectionLabel("ADB-терминал")
-                Body("Команды выполняются на выбранном телевизоре через активное ADB-подключение. Каждая команда запускается отдельно.", Modifier.padding(top = 4.dp))
-                CytTextField(terminalCommand, { terminalCommand = it.take(512) }, "Введите ADB Shell-команду")
-                PrimaryButton(
-                    if (state.terminalRunning) "Выполняется…" else "Выполнить",
-                    { submitTerminalCommand(terminalCommand) },
-                    Modifier.padding(top = 8.dp),
-                )
-                if (state.terminalRunning) LiveLine("Выполняем команду на телевизоре…")
-                if (state.terminalOutput.isNotBlank()) {
-                    SectionLabel("Результат")
-                    MonospaceBlock(listOf(state.terminalOutput), Modifier.padding(top = 4.dp))
-                }
-                SectionLabel("Быстрые команды")
-                listOf(
-                    "pm list packages -3",
-                    "getprop ro.build.version.release",
-                    "df -h /data",
-                ).forEach { command ->
-                    TertiaryButton(command, { submitTerminalCommand(command) })
-                }
-                if (state.terminalHistory.isNotEmpty()) {
-                    SectionLabel("История команд")
-                    state.terminalHistory.forEach { command ->
-                        TertiaryButton(command, { terminalCommand = command })
-                    }
-                }
-                if (state.startupReceiversLoading) LiveLine(stringResource(R.string.manage_startup_reading))
-                if (state.startupReceiversError) Banner(stringResource(R.string.manage_startup_error), BannerTone.WARNING, Modifier.padding(top = 8.dp))
-                state.startupReceivers?.let { inventory ->
-                    SectionLabel(stringResource(R.string.manage_startup_title))
-                    val bootSupport = when (inventory.bootQuerySupported) {
-                        true -> stringResource(R.string.manage_health_available)
-                        false -> stringResource(R.string.manage_startup_unsupported)
-                        null -> stringResource(R.string.manage_startup_unknown)
-                    }
-                    val lockedSupport = when (inventory.lockedBootQuerySupported) {
-                        true -> stringResource(R.string.manage_health_available)
-                        false -> stringResource(R.string.manage_startup_unsupported)
-                        null -> stringResource(R.string.manage_startup_unknown)
-                    }
-                    Body(listOf(
-                        msg(R.string.manage_startup_boot_support, "value" to bootSupport),
-                        msg(R.string.manage_startup_locked_support, "value" to lockedSupport),
-                    ).joinToString("\n"), Modifier.padding(top = 4.dp))
-                    if (inventory.receivers.isEmpty()) {
-                        Body(stringResource(R.string.manage_startup_empty), Modifier.padding(top = 4.dp))
-                    } else {
-                        var startupFilter by rememberSaveable(tv.id.value) { mutableStateOf("ALL") }
-                        var startupSortDescending by rememberSaveable(tv.id.value) { mutableStateOf(false) }
-                        val allCount = inventory.receivers.size
-                        val bootCount = inventory.receivers.count { !it.lockedBoot }
-                        val lockedCount = inventory.receivers.count { it.lockedBoot }
-                        val visibleReceivers = inventory.receivers.filter { receiver ->
-                            when (startupFilter) {
-                                "BOOT" -> !receiver.lockedBoot
-                                "LOCKED" -> receiver.lockedBoot
-                                else -> true
-                            }
-                        }.let { receivers ->
-                            if (startupSortDescending) receivers.sortedByDescending { it.packageName.lowercase() }
-                            else receivers.sortedBy { it.packageName.lowercase() }
-                        }
-                        ChoiceList(
-                            listOf(
-                                ChoiceOption("ALL", stringResource(R.string.manage_startup_filter_all), stringResource(R.string.manage_apps_count_short, allCount), icon = null),
-                                ChoiceOption("BOOT", stringResource(R.string.manage_startup_filter_boot), stringResource(R.string.manage_apps_count_short, bootCount), icon = null),
-                                ChoiceOption("LOCKED", stringResource(R.string.manage_startup_filter_locked), stringResource(R.string.manage_apps_count_short, lockedCount), icon = null),
-                            ),
-                            startupFilter,
-                            { startupFilter = it.key },
-                            Modifier.padding(top = 10.dp),
-                        )
-                        TertiaryButton(
-                            stringResource(if (startupSortDescending) R.string.manage_apps_sort_za else R.string.manage_apps_sort_az),
-                            { startupSortDescending = !startupSortDescending },
-                        )
-                        if (visibleReceivers.isEmpty()) {
-                            Body(stringResource(R.string.manage_startup_filter_empty), Modifier.padding(top = 4.dp))
-                        } else {
-                            val lockedLabel = stringResource(R.string.manage_startup_locked)
-                            val bootLabel = stringResource(R.string.manage_startup_boot)
-                            Body(visibleReceivers.joinToString("\n") { receiver ->
-                                "${receiver.packageName} · ${if (receiver.lockedBoot) lockedLabel else bootLabel}\n${receiver.component}"
-                            }, Modifier.padding(top = 4.dp))
-                        }
-                    }
-                }
-                state.networkDiagnostics?.let { network ->
-                    val route = when (network.hasDefaultRoute) { true -> stringResource(R.string.manage_health_available); false -> stringResource(R.string.manage_health_missing); null -> stringResource(R.string.manage_health_unknown) }
-                    val dns = when (network.dnsResolved) { true -> stringResource(R.string.manage_health_reachable); false -> stringResource(R.string.manage_network_dns_failed); null -> stringResource(R.string.manage_health_unknown) }
-                    val ping = when (network.internetReachable) { true -> stringResource(R.string.manage_health_reachable); false -> stringResource(R.string.manage_network_ping_failed); null -> stringResource(R.string.manage_health_unknown) }
-                    val loss = network.packetLossPercent?.let { "$it%" } ?: stringResource(R.string.manage_health_not_reported)
-                    val latency = network.averageLatencyMs?.let { "%.1f ms".format(java.util.Locale.ROOT, it) } ?: stringResource(R.string.manage_health_not_reported)
-                    SectionLabel(stringResource(R.string.manage_network_title))
-                    Body(listOf(
-                        msg(R.string.manage_health_route, "value" to route),
-                        msg(R.string.manage_network_dns, "value" to dns),
-                        msg(R.string.manage_network_ping, "value" to ping),
-                        msg(R.string.manage_network_loss, "value" to loss),
-                        msg(R.string.manage_network_latency, "value" to latency),
-                    ).joinToString("\n"), Modifier.padding(top = 4.dp))
-                    Body(stringResource(R.string.manage_network_caveat), Modifier.padding(top = 4.dp))
-                }
-                state.health?.let { health ->
-                    SectionLabel(stringResource(R.string.manage_health_title))
-                    val ram = if (health.totalRamMb != null && health.availableRamMb != null) msg(R.string.manage_health_memory_value, "available" to health.availableRamMb.toString(), "total" to health.totalRamMb.toString()) else stringResource(R.string.manage_health_not_reported)
-                    val storage = if (health.totalStorageMb != null && health.availableStorageMb != null) msg(R.string.manage_health_storage_value, "available" to health.availableStorageMb.toString(), "total" to health.totalStorageMb.toString()) else stringResource(R.string.manage_health_not_reported)
-                    val load = health.cpuLoadAverage?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: stringResource(R.string.manage_health_not_reported)
-                    val temperature = health.temperatureCelsius?.let { "%.1f °C".format(java.util.Locale.ROOT, it) } ?: stringResource(R.string.manage_health_not_reported)
-                    val route = when (health.hasDefaultRoute) { true -> stringResource(R.string.manage_health_available); false -> stringResource(R.string.manage_health_missing); null -> stringResource(R.string.manage_health_unknown) }
-                    val internet = when (health.internetReachable) { true -> stringResource(R.string.manage_health_reachable); false -> stringResource(R.string.manage_health_probe_failed); null -> stringResource(R.string.manage_health_unknown) }
-                    Body(
-                        listOf(
-                            msg(R.string.manage_health_score, "value" to (health.score?.let { "$it/100" } ?: stringResource(R.string.manage_health_not_enough_data))),
-                            msg(R.string.manage_health_ram, "value" to ram),
-                            msg(R.string.manage_health_storage, "value" to storage),
-                            msg(R.string.manage_health_cpu, "value" to load),
-                            msg(R.string.manage_health_temperature, "value" to temperature),
-                            msg(R.string.manage_health_route, "value" to route),
-                            msg(R.string.manage_health_internet, "value" to internet),
-                        ).joinToString("\n"),
-                        Modifier.padding(top = 4.dp),
-                    )
-                    if (health.warnings.isNotEmpty()) {
-                        val warningLabels = health.warnings.map { warning ->
-                            when (warning) {
-                                "Low available memory" -> stringResource(R.string.manage_health_warning_low_ram)
-                                "Low free storage" -> stringResource(R.string.manage_health_warning_low_storage)
-                                "High reported temperature" -> stringResource(R.string.manage_health_warning_high_temperature)
-                                "Internet probe failed" -> stringResource(R.string.manage_health_warning_no_internet)
-                                else -> warning
-                            }
-                        }
-                        Banner(warningLabels.joinToString("\n"), BannerTone.WARNING, Modifier.padding(top = 8.dp))
-                    }
-                }
-            }
-    
+            SecondaryButton("Диагностика", { onIntent(ManageIntent.Open(ManageSection.DIAGNOSTICS)) }, Modifier.padding(top = 8.dp))
+            SecondaryButton("ADB-терминал", { onIntent(ManageIntent.Open(ManageSection.TERMINAL)) }, Modifier.padding(top = 8.dp))
+
             // 0.3.2 B1: an unlisted TV (no exact profile) invites the person to help add it.
             // 0.4.7 (must 4): once its report was sent, the banner says when and that the issue is
             // where news comes; sending again stays one tap away.
@@ -385,17 +218,7 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
             LinkRow(stringResource(R.string.manage_add_tv), { onIntent(ManageIntent.SetUpAnother) }, chevron = false, minHeight = 56.dp)
         }
     }
-    pendingTerminalCommand?.let { command ->
-        AlertDialog(
-            onDismissRequest = { pendingTerminalCommand = null },
-            title = { Text("Команда может изменить настройки ТВ") },
-            text = { Text("Команда:\\n$command\\n\\nОна может отключить приложения или изменить системные параметры. Выполняй её только если понимаешь последствия.") },
-            confirmButton = {
-                TextButton(onClick = { pendingTerminalCommand = null; onIntent(ManageIntent.RunTerminalCommand(command)) }) { Text("Выполнить") }
-            },
-            dismissButton = { TextButton(onClick = { pendingTerminalCommand = null }) { Text("Отмена") } },
-        )
-    }
+
 }
 
 // 0.4.8: the restart count's banner on Manage. Neither action writes to the TV: one opens the preview, the other the
@@ -763,5 +586,109 @@ internal fun ColumnScope.ConfirmContent(what: AppConfirm, working: Boolean, onIn
         PrimaryButton(stringResource(if (reset) R.string.appsettings_reset_key_confirm else R.string.appsettings_delete_all_confirm),
             { onIntent(if (reset) AppSettingsIntent.ResetKey else AppSettingsIntent.DeleteEverything) }, enabled = !working)
         TertiaryButton(stringResource(R.string.action_cancel), { onIntent(AppSettingsIntent.CancelConfirm) }, quiet = true)
+    }
+}
+
+
+// Read-only diagnostics live on their own page, away from the main TV controls.
+@Composable
+fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val tv = state.current
+    ScreenScaffold(Glow.Tv, modifier, topBar = { CytTopBar(onBack = onBack, center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) }) }) {
+        ScreenTitle("Диагностика телевизора", titleTop)
+        if (state.offline) Banner(stringResource(R.string.manage_offline_banner), BannerTone.WARNING, Modifier.padding(top = 12.dp))
+        Body("Проверки ниже считывают сведения с телевизора и не меняют его настройки.", Modifier.padding(top = 8.dp))
+        SectionLabel("Общие проверки")
+        SecondaryButton("Проверить состояние ТВ", { onIntent(ManageIntent.CheckHealth) }, Modifier.padding(top = 8.dp))
+        if (state.healthLoading) LiveLine("Собираем сведения о состоянии телевизора…")
+        if (state.healthError) Banner("Не удалось получить данные о состоянии ТВ.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
+        state.health?.let { h ->
+            SectionLabel("Состояние телевизора")
+            Body(listOf(
+                "Оценка: ${h.score?.let { "$it/100" } ?: "Недостаточно данных"}",
+                "ОЗУ: ${if (h.totalRamMb != null && h.availableRamMb != null) "${h.availableRamMb} / ${h.totalRamMb} МБ свободно" else "Нет данных"}",
+                "Хранилище: ${if (h.totalStorageMb != null && h.availableStorageMb != null) "${h.availableStorageMb} / ${h.totalStorageMb} МБ свободно" else "Нет данных"}",
+                "Нагрузка CPU: ${h.cpuLoadAverage?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "Нет данных"}",
+                "Температура: ${h.temperatureCelsius?.let { "%.1f °C".format(java.util.Locale.ROOT, it) } ?: "Нет данных"}",
+                "Интернет: ${when (h.internetReachable) { true -> "доступен"; false -> "нет доступа"; null -> "неизвестно" }}",
+            ).joinToString("\\n"), Modifier.padding(top = 4.dp))
+            if (h.warnings.isNotEmpty()) Banner(h.warnings.joinToString("\\n"), BannerTone.WARNING, Modifier.padding(top = 8.dp))
+        }
+        SecondaryButton("Проверить сеть", { onIntent(ManageIntent.CheckNetworkDiagnostics) }, Modifier.padding(top = 12.dp))
+        if (state.networkDiagnosticsLoading) LiveLine("Проверяем сеть…")
+        if (state.networkDiagnosticsError) Banner("Не удалось проверить сеть.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
+        state.networkDiagnostics?.let { n ->
+            SectionLabel("Сеть")
+            Body(listOf(
+                "Маршрут по умолчанию: ${n.hasDefaultRoute}",
+                "DNS: ${n.dnsResolved}",
+                "Интернет: ${n.internetReachable}",
+                "Потери пакетов: ${n.packetLossPercent?.let { "$it%" } ?: "нет данных"}",
+                "Средняя задержка: ${n.averageLatencyMs?.let { "%.1f мс".format(java.util.Locale.ROOT, it) } ?: "нет данных"}",
+            ).joinToString("\\n"), Modifier.padding(top = 4.dp))
+        }
+        SecondaryButton("Проверить автозапуск приложений", { onIntent(ManageIntent.CheckStartupReceivers) }, Modifier.padding(top = 12.dp))
+        if (state.startupReceiversLoading) LiveLine(stringResource(R.string.manage_startup_reading))
+        if (state.startupReceiversError) Banner(stringResource(R.string.manage_startup_error), BannerTone.WARNING, Modifier.padding(top = 8.dp))
+        state.startupReceivers?.let { inv ->
+            SectionLabel(stringResource(R.string.manage_startup_title))
+            Body(inv.receivers.joinToString("\\n") { "${it.packageName} · ${it.component}" }.ifBlank { stringResource(R.string.manage_startup_empty) }, Modifier.padding(top = 4.dp))
+        }
+        SectionLabel("Домашний экран (HOME)")
+        SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp))
+        if (state.homeDiagnosticsLoading) LiveLine("Читаем сведения о HOME и системных лаунчерах…")
+        if (state.homeDiagnosticsError) Banner("Не удалось получить данные о домашнем экране. Проверь подключение к телевизору.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
+        state.homeDiagnostics?.let { d ->
+            val resolved = d.resolution.resolved?.let { "${it.pkg.value}/${it.cls}" } ?: "Не определён"
+            SectionLabel("Назначенный домашний экран")
+            Body(resolved, Modifier.padding(top = 4.dp))
+            SectionLabel("Приложения, претендующие на HOME")
+            Body(d.resolution.claimants.joinToString("\\n") { "${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}" }.ifBlank { "Список претендентов пуст." }, Modifier.padding(top = 4.dp))
+            SectionLabel("Состояние системных лаунчеров и восстановления")
+            Body(d.packageStates.entries.joinToString("\\n") { (pkg, status) -> "$pkg · $status" }.ifBlank { "Нет данных" }, Modifier.padding(top = 4.dp))
+            Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(d.capturedAtMs))}. Только чтение — настройки и приложения не менялись.", Modifier.padding(top = 6.dp))
+            SecondaryButton("Скопировать отчёт", { onIntent(ManageIntent.CopyHomeDiagnostics) }, Modifier.padding(top = 10.dp))
+        }
+    }
+}
+
+// Dedicated ADB terminal page for the currently selected TV.
+@Composable
+fun TerminalScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val tv = state.current
+    var command by rememberSaveable(tv?.id?.value) { mutableStateOf("") }
+    var pendingCommand by rememberSaveable(tv?.id?.value) { mutableStateOf<String?>(null) }
+    fun submit(raw: String) {
+        val risky = Regex("(?i)(^|[;&|]\\s*)(pm\\s+(disable-user|disable|uninstall|clear|enable|set-home)|cmd\\s+package\\s+(uninstall|disable-user)|settings\\s+put|rm\\s+-|reboot|setprop|svc\\s+power)").containsMatchIn(raw)
+        if (risky) pendingCommand = raw else onIntent(ManageIntent.RunTerminalCommand(raw))
+    }
+    ScreenScaffold(Glow.Tv, modifier, topBar = { CytTopBar(onBack = onBack, center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) }) }) {
+        ScreenTitle("ADB-терминал", titleTop)
+        Body("Команды выполняются на выбранном телевизоре через активное ADB-подключение. Каждая команда запускается отдельно.", Modifier.padding(top = 8.dp))
+        if (state.offline) Banner(stringResource(R.string.manage_offline_banner), BannerTone.WARNING, Modifier.padding(top = 12.dp))
+        CytTextField(command, { command = it.take(512) }, "Введите ADB Shell-команду", modifier = Modifier.padding(top = 12.dp))
+        PrimaryButton(if (state.terminalRunning) "Выполняется…" else "Выполнить", { submit(command) }, Modifier.padding(top = 8.dp), enabled = command.isNotBlank() && !state.terminalRunning && !state.offline)
+        if (state.terminalRunning) LiveLine("Выполняем команду на телевизоре…")
+        if (state.terminalOutput.isNotBlank()) {
+            SectionLabel("Результат")
+            MonospaceBlock(listOf(state.terminalOutput), Modifier.padding(top = 4.dp))
+        }
+        SectionLabel("Быстрые команды")
+        listOf("pm list packages -3", "getprop ro.build.version.release", "df -h /data").forEach { cmd ->
+            TertiaryButton(cmd, { submit(cmd) })
+        }
+        if (state.terminalHistory.isNotEmpty()) {
+            SectionLabel("История команд")
+            state.terminalHistory.forEach { cmd -> TertiaryButton(cmd, { command = cmd }) }
+        }
+    }
+    pendingCommand?.let { cmd ->
+        AlertDialog(
+            onDismissRequest = { pendingCommand = null },
+            title = { Text("Команда может изменить настройки ТВ") },
+            text = { Text("Команда:\\n$cmd\\n\\nОна может отключить приложения или изменить системные параметры. Выполняй её только если понимаешь последствия.") },
+            confirmButton = { TextButton(onClick = { pendingCommand = null; onIntent(ManageIntent.RunTerminalCommand(cmd)) }) { Text("Выполнить") } },
+            dismissButton = { TextButton(onClick = { pendingCommand = null }) { Text("Отмена") } },
+        )
     }
 }
