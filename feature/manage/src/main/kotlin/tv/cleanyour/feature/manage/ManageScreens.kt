@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +108,11 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
     val tv = state.current
     val locale = LocalConfiguration.current.locales[0]
     var terminalCommand by rememberSaveable(tv?.id?.value) { mutableStateOf("") }
+    var pendingTerminalCommand by rememberSaveable(tv?.id?.value) { mutableStateOf<String?>(null) }
+    fun submitTerminalCommand(command: String) {
+        val risky = Regex("(?i)(^|[;&|]\\\\s*)(pm\\\\s+(disable-user|disable|uninstall|clear|enable|set-home)|settings\\\\s+put|rm\\\\s+-|reboot|setprop|svc\\\\s+power)").containsMatchIn(command)
+        if (risky) pendingTerminalCommand = command else onIntent(ManageIntent.RunTerminalCommand(command))
+    }
     ScreenScaffold(Glow.Tv, modifier, topBar = {
         CytTopBar(
             center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) },
@@ -169,7 +177,7 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
                 CytTextField(terminalCommand, { terminalCommand = it.take(512) }, "Введите ADB Shell-команду")
                 PrimaryButton(
                     if (state.terminalRunning) "Выполняется…" else "Выполнить",
-                    { onIntent(ManageIntent.RunTerminalCommand(terminalCommand)) },
+                    { submitTerminalCommand(terminalCommand) },
                     Modifier.padding(top = 8.dp),
                     enabled = !state.terminalRunning && terminalCommand.isNotBlank() && !state.offline,
                 )
@@ -184,7 +192,7 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
                     "getprop ro.build.version.release",
                     "df -h /data",
                 ).forEach { command ->
-                    TertiaryButton(command, { onIntent(ManageIntent.RunTerminalCommand(command)) }, enabled = !state.terminalRunning && !state.offline)
+                    TertiaryButton(command, { submitTerminalCommand(command) }, enabled = !state.terminalRunning && !state.offline)
                 }
                 if (state.terminalHistory.isNotEmpty()) {
                     SectionLabel("История команд")
@@ -539,6 +547,17 @@ fun SwitchedOffScreen(state: SwitchedOffState, onIntent: (SwitchedOffIntent) -> 
         Gap(24.dp)
     }
 }
+    pendingTerminalCommand?.let { command ->
+        AlertDialog(
+            onDismissRequest = { pendingTerminalCommand = null },
+            title = { Text("Команда может изменить настройки ТВ") },
+            text = { Text("Команда:\\n$command\\n\\nОна может отключить приложения или изменить системные параметры. Выполняй её только если понимаешь последствия.") },
+            confirmButton = {
+                TextButton(onClick = { pendingTerminalCommand = null; onIntent(ManageIntent.RunTerminalCommand(command)) }) { Text("Выполнить") }
+            },
+            dismissButton = { TextButton(onClick = { pendingTerminalCommand = null }) { Text("Отмена") } },
+        )
+    }
 
 @Composable
 private fun BetterBackOnGroup(g: OffGroup, busy: PackageName?, onIntent: (SwitchedOffIntent) -> Unit) {
