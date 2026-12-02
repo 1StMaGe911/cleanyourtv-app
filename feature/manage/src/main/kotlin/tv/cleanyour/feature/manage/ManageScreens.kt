@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -650,6 +651,11 @@ private fun diagnosticSize(mb: Int?): String = when {
 @Composable
 fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val tv = state.current
+    // Collect the first health sample as soon as the diagnostics screen opens.
+    // The button remains available for an explicit refresh.
+    LaunchedEffect(tv?.id, state.offline) {
+        if (tv != null && !state.offline) onIntent(ManageIntent.CheckHealth)
+    }
     ScreenScaffold(Glow.Tv, modifier, topBar = { CytTopBar(onBack = onBack, center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) }) }) {
         ScreenTitle("Диагностика", titleTop)
         Body("Единый отчёт: производительность, память, сеть, автозапуск и домашний экран. Проверки только читают данные — настройки и приложения не меняются.", Modifier.padding(top = 8.dp))
