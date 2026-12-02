@@ -40,7 +40,6 @@ import tv.cleanyour.core.flows.LeftoversIntent
 import tv.cleanyour.core.flows.LeftoversState
 import tv.cleanyour.core.flows.ManageIntent
 import tv.cleanyour.core.flows.ManageSection
-import tv.cleanyour.core.flows.ManageSection
 import tv.cleanyour.core.flows.ManageState
 import tv.cleanyour.core.flows.Confirmations
 import tv.cleanyour.core.flows.OpenWrite
@@ -611,7 +610,7 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
                 "Нагрузка CPU: ${h.cpuLoadAverage?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "Нет данных"}",
                 "Температура: ${h.temperatureCelsius?.let { "%.1f °C".format(java.util.Locale.ROOT, it) } ?: "Нет данных"}",
                 "Интернет: ${when (h.internetReachable) { true -> "доступен"; false -> "нет доступа"; null -> "неизвестно" }}",
-            ).joinToString("\\n"), Modifier.padding(top = 4.dp))
+            ).joinToString("\n"), Modifier.padding(top = 4.dp))
             if (h.warnings.isNotEmpty()) Banner(h.warnings.joinToString("\\n"), BannerTone.WARNING, Modifier.padding(top = 8.dp))
         }
         SecondaryButton("Проверить сеть", { onIntent(ManageIntent.CheckNetworkDiagnostics) }, Modifier.padding(top = 12.dp))
@@ -666,8 +665,8 @@ fun TerminalScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack:
         ScreenTitle("ADB-терминал", titleTop)
         Body("Команды выполняются на выбранном телевизоре через активное ADB-подключение. Каждая команда запускается отдельно.", Modifier.padding(top = 8.dp))
         if (state.offline) Banner(stringResource(R.string.manage_offline_banner), BannerTone.WARNING, Modifier.padding(top = 12.dp))
-        CytTextField(command, { command = it.take(512) }, "Введите ADB Shell-команду", modifier = Modifier.padding(top = 12.dp))
-        PrimaryButton(if (state.terminalRunning) "Выполняется…" else "Выполнить", { submit(command) }, Modifier.padding(top = 8.dp), enabled = command.isNotBlank() && !state.terminalRunning && !state.offline)
+        CytTextField(command, { command = it.take(512) }, "Введите ADB Shell-команду")
+        PrimaryButton(if (state.terminalRunning) "Выполняется…" else "Выполнить", { submit(command) }, Modifier.padding(top = 8.dp))
         if (state.terminalRunning) LiveLine("Выполняем команду на телевизоре…")
         if (state.terminalOutput.isNotBlank()) {
             SectionLabel("Результат")
@@ -686,7 +685,7 @@ fun TerminalScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack:
         AlertDialog(
             onDismissRequest = { pendingCommand = null },
             title = { Text("Команда может изменить настройки ТВ") },
-            text = { Text("Команда:\\n$cmd\\n\\nОна может отключить приложения или изменить системные параметры. Выполняй её только если понимаешь последствия.") },
+            text = { Text("Команда:\n$cmd\n\nОна может отключить приложения или изменить системные параметры. Выполняй её только если понимаешь последствия.") },
             confirmButton = { TextButton(onClick = { pendingCommand = null; onIntent(ManageIntent.RunTerminalCommand(cmd)) }) { Text("Выполнить") } },
             dismissButton = { TextButton(onClick = { pendingCommand = null }) { Text("Отмена") } },
         )
