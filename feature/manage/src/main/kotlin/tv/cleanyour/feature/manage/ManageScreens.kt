@@ -397,7 +397,6 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
         )
     }
 }
-}
 
 // 0.4.8: the restart count's banner on Manage. Neither action writes to the TV: one opens the preview, the other the
 // prefilled problem form.
