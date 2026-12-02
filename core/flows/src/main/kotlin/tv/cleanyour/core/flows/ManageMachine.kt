@@ -107,7 +107,7 @@ data class ManageState(
 
 enum class ManageSection(val key: String) {
     HOME_SCREEN("home"), MODULES("modules"), SWITCHED_OFF("switchedoff"), LEFTOVERS("leftovers"),
-    RESTORE_POINT("restore"), TV_SETTINGS("tvsettings"),
+    RESTORE_POINT("restore"), TV_SETTINGS("tvsettings"), DIAGNOSTICS("diagnostics"), TERMINAL("terminal"),
 }
 
 sealed interface ManageIntent {
@@ -128,6 +128,7 @@ sealed interface ManageIntent {
     data object Resumed : ManageIntent
     data object Paused : ManageIntent
     data object CheckHomeDiagnostics : ManageIntent
+    data object CopyHomeDiagnostics : ManageIntent
     data class RunTerminalCommand(val command: String) : ManageIntent
     data object CheckHealth : ManageIntent
     data object CheckNetworkDiagnostics : ManageIntent
@@ -389,6 +390,23 @@ class ManageMachine(
             is ManageIntent.Select -> scope.launch { connected() }
             ManageIntent.RefreshThumbnail -> scope.launch { thumbnail() }
             ManageIntent.CheckHomeDiagnostics -> if (id != null && !before.homeDiagnosticsLoading) scope.launch { checkHomeDiagnostics(id) }
+            ManageIntent.CopyHomeDiagnostics -> after.homeDiagnostics?.let { diagnostic ->
+                val resolved = diagnostic.resolution.resolved?.let { "${it.pkg.value}/${it.cls}" } ?: "Не определён"
+                val report = buildString {
+                    appendLine("Диагностика домашнего экрана")
+                    appendLine("Назначенный HOME: $resolved")
+                    appendLine()
+                    appendLine("Приложения, претендующие на HOME:")
+                    diagnostic.resolution.claimants.forEach { appendLine("${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}") }
+                    appendLine()
+                    appendLine("Состояние системных лаунчеров и восстановления:")
+                    diagnostic.packageStates.forEach { (pkg, status) -> appendLine("$pkg · $status") }
+                    appendLine()
+                    appendLine("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(diagnostic.capturedAtMs))}")
+                    appendLine("Только чтение — настройки и приложения не менялись.")
+                }
+                effect(ManageEffect.Copy(report))
+            }
             is ManageIntent.RunTerminalCommand -> if (id != null && !before.terminalRunning) scope.launch { runTerminalCommand(id, event.command) }
             ManageIntent.CheckHealth -> if (id != null && !before.healthLoading) scope.launch { checkHealth(id) }
             ManageIntent.CheckNetworkDiagnostics -> if (id != null && !before.networkDiagnosticsLoading) scope.launch { checkNetworkDiagnostics(id) }
