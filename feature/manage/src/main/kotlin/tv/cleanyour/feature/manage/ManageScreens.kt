@@ -146,6 +146,23 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
                 if (state.networkDiagnosticsLoading) LiveLine(stringResource(R.string.manage_network_reading))
                 if (state.networkDiagnosticsError) Banner(stringResource(R.string.manage_network_error), BannerTone.WARNING, Modifier.padding(top = 8.dp))
                 SecondaryButton(stringResource(R.string.manage_startup_check), { onIntent(ManageIntent.CheckStartupReceivers) }, Modifier.padding(top = 8.dp))
+                SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp))
+                if (state.homeDiagnosticsLoading) LiveLine("Читаем сведения о HOME и системных лаунчерах…")
+                if (state.homeDiagnosticsError) Banner("Не удалось получить данные о домашнем экране. Проверь подключение к телевизору.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
+                state.homeDiagnostics?.let { diagnostic ->
+                    SectionLabel("Диагностика домашнего экрана")
+                    val resolved = diagnostic.resolution.resolved?.let { "${it.pkg.value}/${it.cls}" } ?: "Не определён"
+                    Body("Назначенный HOME: $resolved", Modifier.padding(top = 4.dp))
+                    SectionLabel("Все приложения, претендующие на HOME")
+                    if (diagnostic.resolution.claimants.isEmpty()) {
+                        Body("Package Manager не вернул список претендентов.", Modifier.padding(top = 4.dp))
+                    } else {
+                        Body(diagnostic.resolution.claimants.joinToString("\\n") { "${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}" }, Modifier.padding(top = 4.dp))
+                    }
+                    SectionLabel("Состояние системных лаунчеров и восстановления")
+                    Body(diagnostic.packageStates.entries.joinToString("\\n") { (pkg, status) -> "$pkg · $status" }, Modifier.padding(top = 4.dp))
+                    Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(diagnostic.capturedAtMs))}. Только чтение — настройки и приложения не менялись.", Modifier.padding(top = 6.dp))
+                }
                 if (state.startupReceiversLoading) LiveLine(stringResource(R.string.manage_startup_reading))
                 if (state.startupReceiversError) Banner(stringResource(R.string.manage_startup_error), BannerTone.WARNING, Modifier.padding(top = 8.dp))
                 state.startupReceivers?.let { inventory ->
