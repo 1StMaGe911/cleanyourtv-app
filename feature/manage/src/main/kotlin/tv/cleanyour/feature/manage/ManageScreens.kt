@@ -157,10 +157,10 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
                     if (diagnostic.resolution.claimants.isEmpty()) {
                         Body("Package Manager не вернул список претендентов.", Modifier.padding(top = 4.dp))
                     } else {
-                        Body(diagnostic.resolution.claimants.joinToString("\\n") { "${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}" }, Modifier.padding(top = 4.dp))
+                        Body(diagnostic.resolution.claimants.joinToString("\n") { "${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}" }, Modifier.padding(top = 4.dp))
                     }
                     SectionLabel("Состояние системных лаунчеров и восстановления")
-                    Body(diagnostic.packageStates.entries.joinToString("\\n") { (pkg, status) -> "$pkg · $status" }, Modifier.padding(top = 4.dp))
+                    Body(diagnostic.packageStates.entries.joinToString("\n") { (pkg, status) -> "$pkg · $status" }, Modifier.padding(top = 4.dp))
                     Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(diagnostic.capturedAtMs))}. Только чтение — настройки и приложения не менялись.", Modifier.padding(top = 6.dp))
                 }
                 if (state.startupReceiversLoading) LiveLine(stringResource(R.string.manage_startup_reading))
