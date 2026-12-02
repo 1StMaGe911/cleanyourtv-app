@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +24,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -590,6 +597,54 @@ internal fun ColumnScope.ConfirmContent(what: AppConfirm, working: Boolean, onIn
 }
 
 
+@Composable
+private fun MetricRing(title: String, usedPercent: Int?, detail: String) {
+    val value = usedPercent?.coerceIn(0, 100)
+    Column(
+        modifier = Modifier.width(144.dp).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier.width(92.dp).height(92.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(
+                    color = Color(0xFF39332A),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = stroke,
+                )
+                if (value != null) {
+                    drawArc(
+                        color = when {
+                            value >= 90 -> Color(0xFFE36B55)
+                            value >= 75 -> Color(0xFFE6B85C)
+                            else -> Color(0xFFD6A84F)
+                        },
+                        startAngle = -90f,
+                        sweepAngle = 3.6f * value,
+                        useCenter = false,
+                        style = stroke,
+                    )
+                }
+            }
+            Text(value?.let { "$it%" } ?: "—", color = CytTheme.colors.textPrimary, fontWeight = FontWeight.Bold)
+        }
+        Text(title, color = CytTheme.colors.textPrimary, fontWeight = FontWeight.SemiBold)
+        Text(detail, color = CytTheme.colors.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+private fun diagnosticSize(mb: Int?): String = when {
+    mb == null -> "нет данных"
+    mb >= 1024 -> "%.1f ГБ".format(java.util.Locale.ROOT, mb / 1024.0)
+    else -> "$mb МБ"
+}
+
 // Unified read-only diagnostics dashboard. The full scan runs every probe; each section can
 // also be refreshed independently. HOME diagnostics never change the default launcher or packages.
 @Composable
@@ -631,6 +686,27 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
                 ListRow("Температура", value = h.temperatureCelsius?.let { "%.1f °C".format(java.util.Locale.ROOT, it) } ?: "Нет данных")
                 ListDivider()
                 ListRow("Интернет", value = when (h.internetReachable) { true -> "Доступен"; false -> "Нет доступа"; null -> "Неизвестно" })
+            }
+            val totalRam = h.totalRamMb
+            val availableRam = h.availableRamMb
+            val ramUsed = if (totalRam != null && availableRam != null && totalRam > 0) {
+                (((totalRam - availableRam).coerceAtLeast(0) * 100f) / totalRam).toInt()
+            } else null
+            val totalStorage = h.totalStorageMb
+            val availableStorage = h.availableStorageMb
+            val storageUsed = if (totalStorage != null && availableStorage != null && totalStorage > 0) {
+                (((totalStorage - availableStorage).coerceAtLeast(0) * 100f) / totalStorage).toInt()
+            } else null
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                MetricRing("ОЗУ", ramUsed, if (totalRam != null && availableRam != null) {
+                    "Свободно ${diagnosticSize(availableRam)} из ${diagnosticSize(totalRam)}"
+                } else "Данные недоступны")
+                MetricRing("Память ТВ", storageUsed, if (totalStorage != null && availableStorage != null) {
+                    "Свободно ${diagnosticSize(availableStorage)} из ${diagnosticSize(totalStorage)}"
+                } else "Данные /data недоступны")
             }
             if (h.warnings.isNotEmpty()) Banner(h.warnings.joinToString("\n"), BannerTone.WARNING, Modifier.padding(top = 8.dp))
         }
