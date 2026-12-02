@@ -22,6 +22,11 @@ object DeviceHealthParser {
     private val MARK = ProbeScripts.MARK + " "
     private val MEM_TOTAL = Regex("^MemTotal:\\s+(\\d+) kB$")
     private val MEM_AVAILABLE = Regex("^MemAvailable:\\s+(\\d+) kB$")
+    private val MEM_FREE = Regex("^MemFree:\\s+(\\d+) kB$")
+    private val MEM_BUFFERS = Regex("^Buffers:\\s+(\\d+) kB$")
+    private val MEM_CACHED = Regex("^Cached:\\s+(\\d+) kB$")
+    private val MEM_SRECLAIMABLE = Regex("^SReclaimable:\\s+(\\d+) kB$")
+    private val MEM_SHMEM = Regex("^Shmem:\\s+(\\d+) kB$")
     private val INTEGER = Regex("^-?\\d{1,9}$")
 
     fun parse(stdout: String): DeviceHealth {
@@ -42,7 +47,15 @@ object DeviceHealthParser {
         val mem = sections.getValue("meminfo")
         fun kb(pattern: Regex) = mem.firstNotNullOfOrNull { pattern.matchEntire(it.trim())?.groupValues?.get(1)?.toLongOrNull() }
         val totalRam = kb(MEM_TOTAL)?.div(1024)?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
-        val availableRam = kb(MEM_AVAILABLE)?.div(1024)?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
+        // Some Android TV kernels omit MemAvailable. Fall back to the standard Linux
+        // estimate from free, buffers, cache and reclaimable slab, subtracting shared memory.
+        val estimatedAvailableKb = kb(MEM_FREE)?.plus(kb(MEM_BUFFERS) ?: 0L)
+            ?.plus(kb(MEM_CACHED) ?: 0L)
+            ?.plus(kb(MEM_SRECLAIMABLE) ?: 0L)
+            ?.minus(kb(MEM_SHMEM) ?: 0L)
+            ?.coerceAtLeast(0L)
+        val availableRam = (kb(MEM_AVAILABLE) ?: estimatedAvailableKb)
+            ?.div(1024)?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
         val storageLines = sections.getValue("storage")
         // Android TV vendors ship different Toybox/BusyBox df headers (1K-blocks,
         // 1024-blocks, Size, etc.). Since the probe explicitly runs df -k, parse
