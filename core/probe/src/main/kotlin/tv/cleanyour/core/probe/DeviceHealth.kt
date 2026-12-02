@@ -44,18 +44,21 @@ object DeviceHealthParser {
         val totalRam = kb(MEM_TOTAL)?.div(1024)?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
         val availableRam = kb(MEM_AVAILABLE)?.div(1024)?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
         val storageLines = sections.getValue("storage")
+        // Android TV vendors ship different Toybox/BusyBox df headers (1K-blocks,
+        // 1024-blocks, Size, etc.). Since the probe explicitly runs df -k, parse
+        // the numeric row for /data rather than depending on one header spelling.
         val storage = runCatching {
             val all = skipLong(storageLines.asSequence()).map { it.trim() }.filter { it.isNotEmpty() }.toList()
-            val header = all.firstOrNull { it.startsWith("Filesystem", true) }
-            if (header == null || !Regex("(?i)^Filesystem\\s+(1K|1024)-blocks\\s").containsMatchIn(header)) null
-            else {
-                val row = all.map { it.split(Regex("\\s+")) }.lastOrNull { it.size >= 5 && it.last() == "/data" }
-                    ?: return@runCatching null
-                val n = row.size
-                val values = row.subList(n - 5, n - 2)
-                if (values.any { !Regex("^\\d{1,15}$").matches(it) }) null
-                else values.map { (it.toLong() / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
-            }
+            val row = all.asSequence()
+                .map { it.split(Regex("\\s+")) }
+                .lastOrNull { parts ->
+                    parts.size >= 5 && parts.last() == "/data" &&
+                        parts.getOrNull(parts.size - 2)?.matches(Regex("^\\d{1,3}%$")) == true
+                } ?: return@runCatching null
+            val usedPercentIndex = row.lastIndex - 1
+            val numeric = row.subList(usedPercentIndex - 3, usedPercentIndex)
+            if (numeric.size != 3 || numeric.any { !Regex("^\\d{1,15}$").matches(it) }) null
+            else numeric.map { (it.toLong() / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
         }.getOrNull()
         val load = sections.getValue("cpu").firstOrNull()?.trim()?.substringBefore(' ')?.toDoubleOrNull()
             ?.takeIf { it.isFinite() && it >= 0.0 && it < 1_000_000.0 }
