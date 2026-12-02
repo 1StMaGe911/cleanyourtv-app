@@ -594,7 +594,7 @@ internal fun ColumnScope.ConfirmContent(what: AppConfirm, working: Boolean, onIn
 fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val tv = state.current
     ScreenScaffold(Glow.Tv, modifier, topBar = { CytTopBar(onBack = onBack, center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) }) }) {
-        ScreenTitle("Диагностика телевизора", titleTop)
+        ScreenTitle("Диагностика", titleTop)
         if (state.offline) Banner(stringResource(R.string.manage_offline_banner), BannerTone.WARNING, Modifier.padding(top = 12.dp))
         Body("Проверки ниже считывают сведения с телевизора и не меняют его настройки.", Modifier.padding(top = 8.dp))
         SectionLabel("Общие проверки")
