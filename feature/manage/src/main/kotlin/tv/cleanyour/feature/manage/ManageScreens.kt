@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -655,11 +656,15 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
 @Composable
 fun TerminalScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val tv = state.current
+    val clipboard = LocalClipboardManager.current
     var command by rememberSaveable(tv?.id?.value) { mutableStateOf("") }
     var pendingCommand by rememberSaveable(tv?.id?.value) { mutableStateOf<String?>(null) }
     fun submit(raw: String) {
-        val risky = Regex("(?i)(^|[;&|]\\s*)(pm\\s+(disable-user|disable|uninstall|clear|enable|set-home)|cmd\\s+package\\s+(uninstall|disable-user)|settings\\s+put|rm\\s+-|reboot|setprop|svc\\s+power)").containsMatchIn(raw)
-        if (risky) pendingCommand = raw else onIntent(ManageIntent.RunTerminalCommand(raw))
+        val cleaned = raw.trim()
+        if (cleaned.isEmpty() || state.terminalRunning) return
+        command = ""
+        val risky = Regex("(?i)(^|[;&|]\\s*)(pm\\s+(disable-user|disable|uninstall|clear|enable|set-home)|cmd\\s+package\\s+(uninstall|disable-user)|settings\\s+put|rm\\s+-|reboot|setprop|svc\\s+power)").containsMatchIn(cleaned)
+        if (risky) pendingCommand = cleaned else onIntent(ManageIntent.RunTerminalCommand(cleaned))
     }
     ScreenScaffold(Glow.Tv, modifier, topBar = { CytTopBar(onBack = onBack, center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) }) }) {
         ScreenTitle("ADB-терминал", titleTop)
@@ -671,6 +676,9 @@ fun TerminalScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack:
         if (state.terminalOutput.isNotBlank()) {
             SectionLabel("Результат")
             MonospaceBlock(listOf(state.terminalOutput), Modifier.padding(top = 4.dp))
+            SecondaryButton("Скопировать результат", {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(state.terminalOutput))
+            }, Modifier.padding(top = 8.dp))
         }
         SectionLabel("Быстрые команды")
         listOf("pm list packages -3", "getprop ro.build.version.release", "df -h /data").forEach { cmd ->
