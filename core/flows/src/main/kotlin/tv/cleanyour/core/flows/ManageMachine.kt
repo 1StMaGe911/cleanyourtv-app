@@ -456,6 +456,7 @@ class ManageMachine(
 
     // ADB terminal: run one bounded shell command on the currently selected TV session.
     // The session serializes shell calls and applies its package-manager safety guard.
+    @OptIn(tv.cleanyour.core.model.RawShell::class)
     private suspend fun runTerminalCommand(tvId: TvId, raw: String) {
         val command = raw.trim()
         if (command.isEmpty() || command.length > 512 || command.contains('\n') || command.contains('\r')) {
