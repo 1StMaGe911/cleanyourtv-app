@@ -179,7 +179,6 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
                     if (state.terminalRunning) "Выполняется…" else "Выполнить",
                     { submitTerminalCommand(terminalCommand) },
                     Modifier.padding(top = 8.dp),
-                    enabled = !state.terminalRunning && terminalCommand.isNotBlank() && !state.offline,
                 )
                 if (state.terminalRunning) LiveLine("Выполняем команду на телевизоре…")
                 if (state.terminalOutput.isNotBlank()) {
@@ -192,12 +191,12 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
                     "getprop ro.build.version.release",
                     "df -h /data",
                 ).forEach { command ->
-                    TertiaryButton(command, { submitTerminalCommand(command) }, enabled = !state.terminalRunning && !state.offline)
+                    TertiaryButton(command, { submitTerminalCommand(command) })
                 }
                 if (state.terminalHistory.isNotEmpty()) {
                     SectionLabel("История команд")
                     state.terminalHistory.forEach { command ->
-                        TertiaryButton(command, { terminalCommand = command }, enabled = !state.terminalRunning)
+                        TertiaryButton(command, { terminalCommand = command })
                     }
                 }
                 if (state.startupReceiversLoading) LiveLine(stringResource(R.string.manage_startup_reading))
