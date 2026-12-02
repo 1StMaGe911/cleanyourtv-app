@@ -590,65 +590,104 @@ internal fun ColumnScope.ConfirmContent(what: AppConfirm, working: Boolean, onIn
 }
 
 
-// Read-only diagnostics live on their own page, away from the main TV controls.
+// Unified read-only diagnostics dashboard. The full scan runs every probe; each section can
+// also be refreshed independently. HOME diagnostics never change the default launcher or packages.
 @Composable
 fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val tv = state.current
     ScreenScaffold(Glow.Tv, modifier, topBar = { CytTopBar(onBack = onBack, center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) }) }) {
         ScreenTitle("Диагностика", titleTop)
+        Body("Единый отчёт: производительность, память, сеть, автозапуск и домашний экран. Проверки только читают данные — настройки и приложения не меняются.", Modifier.padding(top = 8.dp))
         if (state.offline) Banner(stringResource(R.string.manage_offline_banner), BannerTone.WARNING, Modifier.padding(top = 12.dp))
-        Body("Проверки ниже считывают сведения с телевизора и не меняют его настройки.", Modifier.padding(top = 8.dp))
-        SectionLabel("Общие проверки")
-        SecondaryButton("Проверить состояние ТВ", { onIntent(ManageIntent.CheckHealth) }, Modifier.padding(top = 8.dp))
+        PrimaryButton("Запустить полную диагностику", {
+            onIntent(ManageIntent.CheckHealth)
+            onIntent(ManageIntent.CheckNetworkDiagnostics)
+            onIntent(ManageIntent.CheckStartupReceivers)
+            onIntent(ManageIntent.CheckHomeDiagnostics)
+        }, Modifier.padding(top = 16.dp), enabled = !state.offline && !state.healthLoading && !state.networkDiagnosticsLoading && !state.startupReceiversLoading && !state.homeDiagnosticsLoading)
+
+        SectionLabel("Состояние и производительность")
         if (state.healthLoading) LiveLine("Собираем сведения о состоянии телевизора…")
         if (state.healthError) Banner("Не удалось получить данные о состоянии ТВ.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
         state.health?.let { h ->
-            SectionLabel("Состояние телевизора")
-            Body(listOf(
-                "Оценка: ${h.score?.let { "$it/100" } ?: "Недостаточно данных"}",
-                "ОЗУ: ${if (h.totalRamMb != null && h.availableRamMb != null) "${h.availableRamMb} / ${h.totalRamMb} МБ свободно" else "Нет данных"}",
-                "Хранилище: ${if (h.totalStorageMb != null && h.availableStorageMb != null) "${h.availableStorageMb} / ${h.totalStorageMb} МБ свободно" else "Нет данных"}",
-                "Нагрузка CPU: ${h.cpuLoadAverage?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "Нет данных"}",
-                "Температура: ${h.temperatureCelsius?.let { "%.1f °C".format(java.util.Locale.ROOT, it) } ?: "Нет данных"}",
-                "Интернет: ${when (h.internetReachable) { true -> "доступен"; false -> "нет доступа"; null -> "неизвестно" }}",
-            ).joinToString("\n"), Modifier.padding(top = 4.dp))
-            if (h.warnings.isNotEmpty()) Banner(h.warnings.joinToString("\\n"), BannerTone.WARNING, Modifier.padding(top = 8.dp))
+            ListGroup(Modifier.padding(top = 4.dp)) {
+                ListRow("Общая оценка", value = h.score?.let { "\$it / 100" } ?: "Недостаточно данных")
+                h.score?.let { ProgressBar((it / 100f).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
+                ListDivider()
+                val ramKnown = h.totalRamMb != null && h.availableRamMb != null && h.totalRamMb > 0
+                ListRow("Оперативная память", value = if (ramKnown) "\${h.availableRamMb} из \${h.totalRamMb} МБ свободно" else "Нет данных")
+                if (ramKnown) ProgressBar((h.availableRamMb!!.toFloat() / h.totalRamMb!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                ListDivider()
+                val storageKnown = h.totalStorageMb != null && h.availableStorageMb != null && h.totalStorageMb > 0
+                ListRow("Внутренняя память (/data)", value = if (storageKnown) "\${h.availableStorageMb} из \${h.totalStorageMb} МБ свободно" else "Нет данных")
+                if (storageKnown) ProgressBar((h.availableStorageMb!!.toFloat() / h.totalStorageMb!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                ListDivider()
+                ListRow("Нагрузка CPU", value = h.cpuLoadAverage?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "Нет данных")
+                ListDivider()
+                ListRow("Температура", value = h.temperatureCelsius?.let { "%.1f °C".format(java.util.Locale.ROOT, it) } ?: "Нет данных")
+                ListDivider()
+                ListRow("Интернет", value = when (h.internetReachable) { true -> "Доступен"; false -> "Нет доступа"; null -> "Неизвестно" })
+            }
+            if (h.warnings.isNotEmpty()) Banner(h.warnings.joinToString("\n"), BannerTone.WARNING, Modifier.padding(top = 8.dp))
         }
-        SecondaryButton("Проверить сеть", { onIntent(ManageIntent.CheckNetworkDiagnostics) }, Modifier.padding(top = 12.dp))
+        SecondaryButton("Обновить состояние ТВ", { onIntent(ManageIntent.CheckHealth) }, Modifier.padding(top = 8.dp), enabled = !state.healthLoading && !state.offline)
+
+        SectionLabel("Сеть и подключение")
         if (state.networkDiagnosticsLoading) LiveLine("Проверяем сеть…")
         if (state.networkDiagnosticsError) Banner("Не удалось проверить сеть.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
         state.networkDiagnostics?.let { n ->
-            SectionLabel("Сеть")
-            Body(listOf(
-                "Маршрут по умолчанию: ${n.hasDefaultRoute}",
-                "DNS: ${n.dnsResolved}",
-                "Интернет: ${n.internetReachable}",
-                "Потери пакетов: ${n.packetLossPercent?.let { "$it%" } ?: "нет данных"}",
-                "Средняя задержка: ${n.averageLatencyMs?.let { "%.1f мс".format(java.util.Locale.ROOT, it) } ?: "нет данных"}",
-            ).joinToString("\\n"), Modifier.padding(top = 4.dp))
+            ListGroup(Modifier.padding(top = 4.dp)) {
+                ListRow("Маршрут по умолчанию", value = when (n.hasDefaultRoute) { true -> "Есть"; false -> "Не найден"; null -> "Нет данных" })
+                ListDivider()
+                ListRow("DNS", value = when (n.dnsResolved) { true -> "Работает"; false -> "Ошибка"; null -> "Нет данных" })
+                ListDivider()
+                ListRow("Доступ в интернет", value = when (n.internetReachable) { true -> "Есть"; false -> "Нет"; null -> "Неизвестно" })
+                ListDivider()
+                ListRow("Потери пакетов", value = n.packetLossPercent?.let { "\$it%" } ?: "Нет данных")
+                n.packetLossPercent?.let { ProgressBar((it / 100f).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
+                ListDivider()
+                ListRow("Средняя задержка", value = n.averageLatencyMs?.let { "%.1f мс".format(java.util.Locale.ROOT, it) } ?: "Нет данных")
+            }
         }
-        SecondaryButton("Проверить автозапуск приложений", { onIntent(ManageIntent.CheckStartupReceivers) }, Modifier.padding(top = 12.dp))
+        SecondaryButton("Повторить проверку сети", { onIntent(ManageIntent.CheckNetworkDiagnostics) }, Modifier.padding(top = 8.dp), enabled = !state.networkDiagnosticsLoading && !state.offline)
+
+        SectionLabel("Автозапуск приложений")
         if (state.startupReceiversLoading) LiveLine(stringResource(R.string.manage_startup_reading))
         if (state.startupReceiversError) Banner(stringResource(R.string.manage_startup_error), BannerTone.WARNING, Modifier.padding(top = 8.dp))
         state.startupReceivers?.let { inv ->
-            SectionLabel(stringResource(R.string.manage_startup_title))
-            Body(inv.receivers.joinToString("\\n") { "${it.packageName} · ${it.component}" }.ifBlank { stringResource(R.string.manage_startup_empty) }, Modifier.padding(top = 4.dp))
+            ListGroup(Modifier.padding(top = 4.dp)) {
+                ListRow("Обычная загрузка", value = when (inv.bootQuerySupported) { true -> "Проверено"; false -> "Не поддерживается"; null -> "Нет данных" })
+                ListDivider()
+                ListRow("Загрузка до разблокировки", value = when (inv.lockedBootQuerySupported) { true -> "Проверено"; false -> "Не поддерживается"; null -> "Нет данных" })
+                ListDivider()
+                ListRow("Найдено обработчиков", value = inv.receivers.size.toString())
+            }
+            Body(inv.receivers.joinToString("\n") { "\${it.packageName} · \${it.component}" + if (it.lockedBoot) " · до разблокировки" else "" }
+                .ifBlank { stringResource(R.string.manage_startup_empty) }, Modifier.padding(top = 8.dp))
         }
-        SectionLabel("Домашний экран (HOME)")
-        SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp))
+        SecondaryButton("Проверить автозапуск", { onIntent(ManageIntent.CheckStartupReceivers) }, Modifier.padding(top = 8.dp), enabled = !state.startupReceiversLoading && !state.offline)
+
+        SectionLabel("Домашний экран — только проверка")
         if (state.homeDiagnosticsLoading) LiveLine("Читаем сведения о HOME и системных лаунчерах…")
         if (state.homeDiagnosticsError) Banner("Не удалось получить данные о домашнем экране. Проверь подключение к телевизору.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
         state.homeDiagnostics?.let { d ->
-            val resolved = d.resolution.resolved?.let { "${it.pkg.value}/${it.cls}" } ?: "Не определён"
-            SectionLabel("Назначенный домашний экран")
-            Body(resolved, Modifier.padding(top = 4.dp))
-            SectionLabel("Приложения, претендующие на HOME")
-            Body(d.resolution.claimants.joinToString("\\n") { "${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}" }.ifBlank { "Список претендентов пуст." }, Modifier.padding(top = 4.dp))
-            SectionLabel("Состояние системных лаунчеров и восстановления")
-            Body(d.packageStates.entries.joinToString("\\n") { (pkg, status) -> "$pkg · $status" }.ifBlank { "Нет данных" }, Modifier.padding(top = 4.dp))
-            Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(d.capturedAtMs))}. Только чтение — настройки и приложения не менялись.", Modifier.padding(top = 6.dp))
-            SecondaryButton("Скопировать отчёт", { onIntent(ManageIntent.CopyHomeDiagnostics) }, Modifier.padding(top = 10.dp))
+            val resolved = d.resolution.resolved?.let { "\${it.pkg.value}/\${it.cls}" } ?: "Не определён"
+            ListGroup(Modifier.padding(top = 4.dp)) {
+                ListRow("Назначенный домашний экран", value = resolved)
+                ListDivider()
+                ListRow("Приложений, претендующих на HOME", value = d.resolution.claimants.size.toString())
+                ListDivider()
+                ListRow("Системных состояний пакетов", value = d.packageStates.size.toString())
+            }
+            SectionLabel("Претенденты на HOME")
+            Body(d.resolution.claimants.joinToString("\n") { "\${it.component.pkg.value}/\${it.component.cls} · priority \${it.priority}" }
+                .ifBlank { "Список претендентов пуст." }, Modifier.padding(top = 4.dp))
+            SectionLabel("Состояние системных лаунчеров")
+            Body(d.packageStates.entries.joinToString("\n") { (pkg, status) -> "\$pkg · \$status" }.ifBlank { "Нет данных" }, Modifier.padding(top = 4.dp))
+            Body("Снято: \${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(d.capturedAtMs))}. Настройки и приложения не менялись.", Modifier.padding(top = 8.dp))
+            SecondaryButton("Скопировать отчёт HOME", { onIntent(ManageIntent.CopyHomeDiagnostics) }, Modifier.padding(top = 8.dp))
         }
+        SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp), enabled = !state.homeDiagnosticsLoading && !state.offline)
     }
 }
 
