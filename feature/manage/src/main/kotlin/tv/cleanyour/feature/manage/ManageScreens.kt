@@ -110,7 +110,7 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
     var terminalCommand by rememberSaveable(tv?.id?.value) { mutableStateOf("") }
     var pendingTerminalCommand by rememberSaveable(tv?.id?.value) { mutableStateOf<String?>(null) }
     fun submitTerminalCommand(command: String) {
-        val risky = Regex("(?i)(^|[;&|]\\\\s*)(pm\\\\s+(disable-user|disable|uninstall|clear|enable|set-home)|settings\\\\s+put|rm\\\\s+-|reboot|setprop|svc\\\\s+power)").containsMatchIn(command)
+        val risky = Regex("(?i)(^|[;&|]\\s*)(pm\\\\s+(disable-user|disable|uninstall|clear|enable|set-home)|settings\\\\s+put|rm\\\\s+-|reboot|setprop|svc\\\\s+power)").containsMatchIn(command)
         if (risky) pendingTerminalCommand = command else onIntent(ManageIntent.RunTerminalCommand(command))
     }
     ScreenScaffold(Glow.Tv, modifier, topBar = {
@@ -546,7 +546,6 @@ fun SwitchedOffScreen(state: SwitchedOffState, onIntent: (SwitchedOffIntent) -> 
         }
         Gap(24.dp)
     }
-}
     pendingTerminalCommand?.let { command ->
         AlertDialog(
             onDismissRequest = { pendingTerminalCommand = null },
@@ -558,6 +557,8 @@ fun SwitchedOffScreen(state: SwitchedOffState, onIntent: (SwitchedOffIntent) -> 
             dismissButton = { TextButton(onClick = { pendingTerminalCommand = null }) { Text("Отмена") } },
         )
     }
+}
+
 
 @Composable
 private fun BetterBackOnGroup(g: OffGroup, busy: PackageName?, onIntent: (SwitchedOffIntent) -> Unit) {
