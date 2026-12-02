@@ -1112,3 +1112,6 @@ tv.wuaki.apptv	Rakuten TV	Film rental and streaming app	streaming
 uk.co.bbc.iplayer	BBC iPlayer	BBC channels and programmes	streaming
 video.laminar.tv.chaupal.android	Chaupal	Streaming app	streaming
 zeasn.open.technical.tv.store.stellamore.tv	Zeasn App Store	App store tile that shows Google ads	ads
+com.yandex.android.advid	Yandex advertising ID	Advertising identifier service; disable only after checking ads and app behaviour	ads
+com.yandex.tv.bugreportsender	Yandex bug report sender	Uploads diagnostic reports; manual review only	tracking
+com.yandex.tv.daydream	Yandex screensaver	TV screensaver and ambient display; manual review only	screensaver
