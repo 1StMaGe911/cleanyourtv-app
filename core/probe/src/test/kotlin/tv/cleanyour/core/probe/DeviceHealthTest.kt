@@ -60,6 +60,31 @@ $pingExit
         assertNull(result.hasDefaultRoute)
     }
 
+    @Test fun estimatesAvailableRamWhenKernelOmitsMemAvailable() {
+        val output = """
+            @@cyt@@ meminfo
+            MemTotal:        2048000 kB
+            MemFree:          200000 kB
+            Buffers:           50000 kB
+            Cached:           300000 kB
+            SReclaimable:      50000 kB
+            Shmem:             10000 kB
+            @@cyt@@ storage
+            Filesystem 1K-blocks Used Available Use% Mounted on
+            /dev/block/dm-1 4000000 3000000 1000000 75% /data
+            @@cyt@@ cpu
+            0.20 0.10 0.05 1/100 100
+            @@cyt@@ thermal
+            52000
+            @@cyt@@ network
+            default via 192.0.2.1 dev wlan0
+            0
+        """.trimIndent()
+        val result = DeviceHealthParser.parse(output)
+        assertEquals(2000, result.totalRamMb)
+        assertEquals(576, result.availableRamMb)
+    }
+
     @Test fun warnsAboutLowMemoryStorageAndHeat() {
         val result = DeviceHealthParser.parse(sample(availableKb = 100_000, freeStorageKb = 100_000, temperature = "91000", pingExit = 1))
         assertTrue((result.score ?: 100) < 60)
