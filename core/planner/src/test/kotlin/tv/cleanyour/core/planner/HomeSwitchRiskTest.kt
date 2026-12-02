@@ -12,6 +12,7 @@ import tv.cleanyour.core.model.PackageState
 import tv.cleanyour.core.ops.Denylist
 import tv.cleanyour.core.ops.HomePlaceholder
 import tv.cleanyour.core.model.Profile
+import tv.cleanyour.core.model.ProfileMatch
 import tv.cleanyour.core.model.Quirk
 import tv.cleanyour.core.model.SettingKey
 import tv.cleanyour.core.model.Snapshot
@@ -762,7 +763,7 @@ class HomeSwitchRiskTest {
         val base = PlannerFixtures.profile()
         val candidate = base.copy(
             id = "leran-32sn4500",
-            match = tv.cleanyour.core.model.ProfileMatch(
+            match = ProfileMatch(
                 models = listOf("32SN4500"),
                 devices = listOf("32SN4500.PT320AT02-5"),
                 brand = "LERAN",
