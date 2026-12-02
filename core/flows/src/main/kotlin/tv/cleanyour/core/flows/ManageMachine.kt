@@ -13,6 +13,8 @@ import tv.cleanyour.core.model.DebugState
 import tv.cleanyour.core.model.Level
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.model.TvId
+import tv.cleanyour.core.model.ShellLine
+import tv.cleanyour.core.session.ExecSpec
 import tv.cleanyour.core.model.HomeResolution
 import tv.cleanyour.core.planner.HomeHelper
 import tv.cleanyour.core.planner.PutBackAdvice
@@ -76,6 +78,10 @@ data class ManageState(
     val homeDiagnosticsLoading: Boolean = false,
     val homeDiagnostics: HomeDiagnostic? = null,
     val homeDiagnosticsError: Boolean = false,
+    val terminalRunning: Boolean = false,
+    val terminalOutput: String = "",
+    val terminalHistory: List<String> = emptyList(),
+    val terminalError: Boolean = false,
     val healthLoading: Boolean = false,
     val health: tv.cleanyour.core.probe.DeviceHealth? = null,
     val healthError: Boolean = false,
@@ -122,6 +128,7 @@ sealed interface ManageIntent {
     data object Resumed : ManageIntent
     data object Paused : ManageIntent
     data object CheckHomeDiagnostics : ManageIntent
+    data class RunTerminalCommand(val command: String) : ManageIntent
     data object CheckHealth : ManageIntent
     data object CheckNetworkDiagnostics : ManageIntent
     data object CheckStartupReceivers : ManageIntent
@@ -146,6 +153,8 @@ class ManageMachine(
     private data object HomeDiagnosticsLoading
     private data class HomeDiagnosticsLoaded(val tvId: TvId, val diagnostic: HomeDiagnostic)
     private data class HomeDiagnosticsFailed(val tvId: TvId)
+    private data object TerminalRunning
+    private data class TerminalFinished(val tvId: TvId, val command: String, val output: String, val failed: Boolean)
     private data object HealthLoading
     private data class HealthLoaded(val health: tv.cleanyour.core.probe.DeviceHealth)
     private data object HealthFailed
@@ -346,6 +355,8 @@ class ManageMachine(
         HomeDiagnosticsLoading -> state.copy(homeDiagnosticsLoading = true, homeDiagnosticsError = false)
         is HomeDiagnosticsLoaded -> if (state.current?.id == event.tvId) state.copy(homeDiagnosticsLoading = false, homeDiagnostics = event.diagnostic, homeDiagnosticsError = false) else state
         is HomeDiagnosticsFailed -> if (state.current?.id == event.tvId) state.copy(homeDiagnosticsLoading = false, homeDiagnosticsError = true) else state
+        TerminalRunning -> state.copy(terminalRunning = true, terminalError = false)
+        is TerminalFinished -> if (state.current?.id == event.tvId) state.copy(terminalRunning = false, terminalOutput = event.output, terminalHistory = (listOf(event.command) + state.terminalHistory.filterNot { it == event.command }).take(20), terminalError = event.failed) else state
         HealthLoading -> state.copy(healthLoading = true, healthError = false)
         is HealthLoaded -> state.copy(healthLoading = false, health = event.health, healthError = false)
         HealthFailed -> state.copy(healthLoading = false, healthError = true)
@@ -378,6 +389,7 @@ class ManageMachine(
             is ManageIntent.Select -> scope.launch { connected() }
             ManageIntent.RefreshThumbnail -> scope.launch { thumbnail() }
             ManageIntent.CheckHomeDiagnostics -> if (id != null && !before.homeDiagnosticsLoading) scope.launch { checkHomeDiagnostics(id) }
+            is ManageIntent.RunTerminalCommand -> if (id != null && !before.terminalRunning) scope.launch { runTerminalCommand(id, event.command) }
             ManageIntent.CheckHealth -> if (id != null && !before.healthLoading) scope.launch { checkHealth(id) }
             ManageIntent.CheckNetworkDiagnostics -> if (id != null && !before.networkDiagnosticsLoading) scope.launch { checkNetworkDiagnostics(id) }
             ManageIntent.CheckStartupReceivers -> if (id != null && !before.startupReceiversLoading) scope.launch { checkStartupReceivers(id) }
@@ -439,6 +451,42 @@ class ManageMachine(
             throw cancelled
         } catch (_: Exception) {
             send(HomeDiagnosticsFailed(id))
+        }
+    }
+
+    // ADB terminal: run one bounded shell command on the currently selected TV session.
+    // The session serializes shell calls and applies its package-manager safety guard.
+    private suspend fun runTerminalCommand(tvId: TvId, raw: String) {
+        val command = raw.trim()
+        if (command.isEmpty() || command.length > 512 || command.contains('\\n') || command.contains('\\r')) {
+            send(TerminalFinished(tvId, command.take(512), "Команда пустая, слишком длинная или содержит перенос строки.", true))
+            return
+        }
+        send(TerminalRunning)
+        val session = d.access.live(tvId)
+        if (session == null) {
+            send(TerminalFinished(tvId, command, "Нет активного ADB-подключения к телевизору.", true))
+            return
+        }
+        try {
+            val result = session.exec(ShellLine(command), ExecSpec(timeoutMs = 30_000, idleTimeoutMs = 10_000, stdoutCap = 64 * 1024, stderrCap = 16 * 1024))
+            val output = buildString {
+                if (result.stdout.isNotBlank()) append(result.stdout.trimEnd())
+                if (result.stderr.isNotBlank()) {
+                    if (isNotEmpty()) append("\\n")
+                    append("[stderr] ").append(result.stderr.trimEnd())
+                }
+                if (result.exit != 0) {
+                    if (isNotEmpty()) append("\\n")
+                    append("[exit ").append(result.exit).append("]")
+                }
+                if (isEmpty()) append("Команда выполнена без вывода.")
+            }.take(80_000)
+            send(TerminalFinished(tvId, command, output, result.exit != 0))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            send(TerminalFinished(tvId, command, error.message ?: error::class.simpleName.orEmpty(), true))
         }
     }
 
