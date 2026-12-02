@@ -611,15 +611,15 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
         if (state.healthError) Banner("Не удалось получить данные о состоянии ТВ.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
         state.health?.let { h ->
             ListGroup(Modifier.padding(top = 4.dp)) {
-                ListRow("Общая оценка", value = h.score?.let { "\$it / 100" } ?: "Недостаточно данных")
+                ListRow("Общая оценка", value = h.score?.let { "$it / 100" } ?: "Недостаточно данных")
                 h.score?.let { ProgressBar((it / 100f).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
                 ListDivider()
                 val ramKnown = h.totalRamMb != null && h.availableRamMb != null && h.totalRamMb > 0
-                ListRow("Оперативная память", value = if (ramKnown) "\${h.availableRamMb} из \${h.totalRamMb} МБ свободно" else "Нет данных")
+                ListRow("Оперативная память", value = if (ramKnown) "${h.availableRamMb} из ${h.totalRamMb} МБ свободно" else "Нет данных")
                 if (ramKnown) ProgressBar((h.availableRamMb!!.toFloat() / h.totalRamMb!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 ListDivider()
                 val storageKnown = h.totalStorageMb != null && h.availableStorageMb != null && h.totalStorageMb > 0
-                ListRow("Внутренняя память (/data)", value = if (storageKnown) "\${h.availableStorageMb} из \${h.totalStorageMb} МБ свободно" else "Нет данных")
+                ListRow("Внутренняя память (/data)", value = if (storageKnown) "${h.availableStorageMb} из ${h.totalStorageMb} МБ свободно" else "Нет данных")
                 if (storageKnown) ProgressBar((h.availableStorageMb!!.toFloat() / h.totalStorageMb!!).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 ListDivider()
                 ListRow("Нагрузка CPU", value = h.cpuLoadAverage?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "Нет данных")
@@ -643,7 +643,7 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
                 ListDivider()
                 ListRow("Доступ в интернет", value = when (n.internetReachable) { true -> "Есть"; false -> "Нет"; null -> "Неизвестно" })
                 ListDivider()
-                ListRow("Потери пакетов", value = n.packetLossPercent?.let { "\$it%" } ?: "Нет данных")
+                ListRow("Потери пакетов", value = n.packetLossPercent?.let { "$it%" } ?: "Нет данных")
                 n.packetLossPercent?.let { ProgressBar((it / 100f).coerceIn(0f, 1f), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
                 ListDivider()
                 ListRow("Средняя задержка", value = n.averageLatencyMs?.let { "%.1f мс".format(java.util.Locale.ROOT, it) } ?: "Нет данных")
@@ -662,7 +662,7 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
                 ListDivider()
                 ListRow("Найдено обработчиков", value = inv.receivers.size.toString())
             }
-            Body(inv.receivers.joinToString("\n") { "\${it.packageName} · \${it.component}" + if (it.lockedBoot) " · до разблокировки" else "" }
+            Body(inv.receivers.joinToString("\n") { "${it.packageName} · ${it.component}" + if (it.lockedBoot) " · до разблокировки" else "" }
                 .ifBlank { stringResource(R.string.manage_startup_empty) }, Modifier.padding(top = 8.dp))
         }
         SecondaryButton("Проверить автозапуск", { onIntent(ManageIntent.CheckStartupReceivers) }, Modifier.padding(top = 8.dp), enabled = !state.startupReceiversLoading && !state.offline)
@@ -671,7 +671,7 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
         if (state.homeDiagnosticsLoading) LiveLine("Читаем сведения о HOME и системных лаунчерах…")
         if (state.homeDiagnosticsError) Banner("Не удалось получить данные о домашнем экране. Проверь подключение к телевизору.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
         state.homeDiagnostics?.let { d ->
-            val resolved = d.resolution.resolved?.let { "\${it.pkg.value}/\${it.cls}" } ?: "Не определён"
+            val resolved = d.resolution.resolved?.let { "${it.pkg.value}/${it.cls}" } ?: "Не определён"
             ListGroup(Modifier.padding(top = 4.dp)) {
                 ListRow("Назначенный домашний экран", value = resolved)
                 ListDivider()
@@ -680,11 +680,11 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
                 ListRow("Системных состояний пакетов", value = d.packageStates.size.toString())
             }
             SectionLabel("Претенденты на HOME")
-            Body(d.resolution.claimants.joinToString("\n") { "\${it.component.pkg.value}/\${it.component.cls} · priority \${it.priority}" }
+            Body(d.resolution.claimants.joinToString("\n") { "${it.component.pkg.value}/${it.component.cls} · priority ${it.priority}" }
                 .ifBlank { "Список претендентов пуст." }, Modifier.padding(top = 4.dp))
             SectionLabel("Состояние системных лаунчеров")
-            Body(d.packageStates.entries.joinToString("\n") { (pkg, status) -> "\$pkg · \$status" }.ifBlank { "Нет данных" }, Modifier.padding(top = 4.dp))
-            Body("Снято: \${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(d.capturedAtMs))}. Настройки и приложения не менялись.", Modifier.padding(top = 8.dp))
+            Body(d.packageStates.entries.joinToString("\n") { (pkg, status) -> "$pkg · $status" }.ifBlank { "Нет данных" }, Modifier.padding(top = 4.dp))
+            Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(d.capturedAtMs))}. Настройки и приложения не менялись.", Modifier.padding(top = 8.dp))
             SecondaryButton("Скопировать отчёт HOME", { onIntent(ManageIntent.CopyHomeDiagnostics) }, Modifier.padding(top = 8.dp))
         }
         SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp), enabled = !state.homeDiagnosticsLoading && !state.offline)
