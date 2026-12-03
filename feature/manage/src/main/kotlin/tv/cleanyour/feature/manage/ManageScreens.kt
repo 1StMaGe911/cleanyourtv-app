@@ -116,6 +116,25 @@ private val titleTop = Modifier.padding(top = 20.dp)
 fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier: Modifier = Modifier) {
     val tv = state.current
     val locale = LocalConfiguration.current.locales[0]
+    var confirmCleanAgain by rememberSaveable { mutableStateOf(false) }
+    if (confirmCleanAgain) {
+        AlertDialog(
+            onDismissRequest = { confirmCleanAgain = false },
+            title = { Text(stringResource(R.string.manage_clean_again_confirm_title)) },
+            text = { Text(stringResource(R.string.manage_clean_again_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCleanAgain = false
+                    onIntent(ManageIntent.CleanAgain)
+                }) { Text(stringResource(R.string.manage_clean_again_confirm_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCleanAgain = false }) {
+                    Text(stringResource(R.string.manage_clean_again_confirm_no))
+                }
+            },
+        )
+    }
     ScreenScaffold(Glow.Tv, modifier, topBar = {
         CytTopBar(
             center = { if (tv != null) TvStatusChip(tv.name, tv.chip.toTvStatus()) },
@@ -146,7 +165,7 @@ fun ManageScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, modifier:
             // Navigation into the wizard, whose own "Make it clean" is the guarded action (R5-W8 O1).
             // 0.4.7 (PM 11): "Run Setup again" stays visible for every TV, the one name for the way back in.
             // 0.4.7 (StockHomeBack): the TV turned its own home screen back on, so Run Setup again is the way back.
-            if (!tv.clean || tv.stockHomeBack) PrimaryButton(stringResource(R.string.manage_clean_again), { onIntent(ManageIntent.CleanAgain) }, Modifier.padding(top = 16.dp), guardObscured = false)
+            if (!tv.clean || tv.stockHomeBack) PrimaryButton(stringResource(R.string.manage_clean_again), { confirmCleanAgain = true }, Modifier.padding(top = 16.dp), guardObscured = false)
             else SecondaryButton(stringResource(R.string.manage_clean_again), { onIntent(ManageIntent.CleanAgain) }, Modifier.padding(top = 16.dp))
 
             SecondaryButton("Диагностика", { onIntent(ManageIntent.Open(ManageSection.DIAGNOSTICS)) }, Modifier.padding(top = 8.dp))
