@@ -29,9 +29,10 @@ internal object CacheTrimPrototype {
         val freeMbBefore: Int,
         val freeMbAfter: Int,
         val commandExit: Int,
+        val commandOutputTruncated: Boolean,
     ) {
         val freeMbDelta: Int get() = freeMbAfter - freeMbBefore
-        val commandSucceeded: Boolean get() = commandExit == 0
+        val commandSucceeded: Boolean get() = commandExit == 0 && !commandOutputTruncated
     }
 
     /**
@@ -53,7 +54,7 @@ internal object CacheTrimPrototype {
             ),
         )
         val after = readFreeDataMb()
-        return Result(before, after, command.exit)
+        return Result(before, after, command.exit, command.truncated)
     }
 
     suspend fun run(session: TvSession, prober: AdbProber): Result =
