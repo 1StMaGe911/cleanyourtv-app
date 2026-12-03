@@ -18,6 +18,7 @@ import tv.cleanyour.core.session.ExecSpec
 import tv.cleanyour.core.model.HomeResolution
 import tv.cleanyour.core.planner.HomeHelper
 import tv.cleanyour.core.planner.HomeSwitchRisk
+import tv.cleanyour.core.planner.StockHome
 import tv.cleanyour.core.ops.HomePlaceholder
 import tv.cleanyour.core.planner.PutBackAdvice
 import tv.cleanyour.core.session.SessionHold
@@ -470,9 +471,15 @@ class ManageMachine(
             val exactLeranProfile = profile?.let { it.id == "leran-32sn4500" && it.isCandidate } == true
             val placeholderHome = resolution.resolved?.let(HomePlaceholder::isPlaceholder) == true
             val yandexClaimant = resolution.claimants.any { it.component.pkg.value == "com.yandex.tv.home" }
-            val noHomeWizard = snapshot?.let { HomeSwitchRisk.homeWizards(profile, it).isEmpty() } == true
-            val leranTrial = tv != null && snapshot != null &&
-                HomeSwitchRisk.isLeran32Sn4500HomeTrial(tv.facts, profile, snapshot)
+            // The HOME query above is live, while the saved inventory can contain an older HOME
+            // resolution. Evaluate this diagnostic against the live result and report both sources.
+            val diagnosticSnapshot = snapshot?.copy(home = resolution)
+            val noHomeWizard = diagnosticSnapshot?.let { HomeSwitchRisk.homeWizards(profile, it).isEmpty() } == true
+            val stockYandexAllowed = profile?.stockLaunchers?.any { it.pkg.value == "com.yandex.tv.home" } == true
+            val stockHomeDetected = diagnosticSnapshot?.let { StockHome.of(it, profile?.stockLaunchers.orEmpty()) } != null
+            val unknownHomeAboveOurs = diagnosticSnapshot?.let { StockHome.unknownAboveOurs(it, profile?.stockLaunchers.orEmpty()) } == true
+            val leranTrial = tv != null && diagnosticSnapshot != null &&
+                HomeSwitchRisk.isLeran32Sn4500HomeTrial(tv.facts, profile, diagnosticSnapshot)
             val setupDetails = buildString {
                 appendLine("Проверка профиля настройки")
                 appendLine("Профиль в записи ТВ: ${tv?.profileId ?: "не сохранён"}")
@@ -480,9 +487,13 @@ class ManageMachine(
                 appendLine("Точный профиль-кандидат LERAN: ${if (exactLeranProfile) "ДА" else "НЕТ"}")
                 appendLine("Совпадение модели и прошивки: ${if (exactLeranFacts) "ДА" else "НЕТ"}")
                 appendLine("HOME является системной заглушкой: ${if (placeholderHome) "ДА" else "НЕТ"}")
-                appendLine("Яндекс найден среди HOME-претендентов: ${if (yandexClaimant) "ДА" else "НЕТ"}")
+                appendLine("Яндекс найден среди HOME-претендентов (живой запрос): ${if (yandexClaimant) "ДА" else "НЕТ"}")
+                appendLine("Яндекс разрешён как штатный лаунчер профиля: ${if (stockYandexAllowed) "ДА" else "НЕТ"}")
+                appendLine("Яндекс распознан как штатный HOME (живой запрос): ${if (stockHomeDetected) "ДА" else "НЕТ"}")
+                appendLine("Неизвестный HOME выше нашего (живой запрос): ${if (unknownHomeAboveOurs) "ДА" else "НЕТ"}")
                 appendLine("Активных мастеров настройки среди HOME-претендентов нет: ${if (noHomeWizard) "ДА" else "НЕТ"}")
                 appendLine("Исключение LERAN для переключения HOME: ${if (leranTrial) "ПРОЙДЕНО" else "НЕ ПРОЙДЕНО"}")
+                appendLine("Проверка HOME выполнена по текущему запросу; сохранённый снимок мог быть устаревшим.")
                 appendLine("Диагностика только читает данные; телевизор не изменялся.")
             }
             val watched = listOf(
