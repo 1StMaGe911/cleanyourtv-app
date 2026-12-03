@@ -99,4 +99,22 @@ class CacheTrimPrototypeTest {
         assertEquals(1, commandCalls)
         assertEquals(1, reads)
     }
+    @Test fun failedFinalMeasurementPropagatesWithoutRepeatingMutation() = runBlocking {
+        var reads = 0
+        var commandCalls = 0
+        assertFailsWith<IllegalStateException> {
+            CacheTrimPrototype.run(
+                readFreeDataMb = {
+                    if (reads++ == 0) 200 else throw IllegalStateException("df after trim unavailable")
+                },
+                execute = { _, _ ->
+                    commandCalls++
+                    ExecResult(0, "", "", false, 100)
+                },
+            )
+        }
+        assertEquals(2, reads)
+        assertEquals(1, commandCalls)
+    }
+
 }
