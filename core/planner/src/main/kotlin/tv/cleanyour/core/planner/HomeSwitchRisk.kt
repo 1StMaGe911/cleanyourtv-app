@@ -191,10 +191,9 @@ object HomeSwitchRisk {
         // beta4: a FallbackHome R0 does not take (r0Placeholder) holds the switch back on every path.
         vendorPlaceholderClaims(snapshot) -> Risk.VENDOR_HOME
         PatchWallFeeds.stayingOff(snapshot, journals, patchWallGoesOff).isNotEmpty() -> Risk.PATCHWALL_FEEDS
-        // Owner-approved, device-scoped LERAN trial: Yandex HOME stays enabled until our
-        // assignment is verified, then the guarded takeover disables it with rollback protection.
-        // This is not a general candidate-profile exemption; all identity, HOME claimant and wizard
-        // checks below must match this one firmware.
+        // Owner-approved, device-scoped LERAN trial: Yandex HOME stays enabled while the TV
+        // reboots and proves the HOME assignment persisted; only then does the guarded takeover
+        // disable it with rollback protection. This exemption is limited to this exact firmware.
         isLeran32Sn4500HomeTrial(facts, profile, snapshot) -> null
         // Test build: a candidate list was never tried with the switch, so for the setup wizard it
         // counts as no profile at all (a wizard that is on stays on, so no switch). 0.4.6: R0 is for a
@@ -214,9 +213,9 @@ object HomeSwitchRisk {
     }
 
     // A narrowly-scoped experimental takeover for the owner's LERAN 32SN4500. DefaultPlanner
-    // leaves Yandex Home enabled while it starts our launcher and verifies the HOME assignment;
-    // only then does the guarded section disable Yandex, with the watchdog and step R able to
-    // re-enable it and restore the stock HOME if the final Home-button check does not hold.
+    // leaves Yandex Home enabled while it assigns HOME and reboots the TV. The guarded section
+    // then verifies HOME persisted, disables Yandex and checks HOME again; the watchdog and step R
+    // can re-enable it and restore the stock HOME if either check or the final Home-button check fails.
     fun isLeran32Sn4500HomeTrial(facts: DeviceFacts, profile: Profile?, snapshot: Snapshot): Boolean {
         val stock = PackageName("com.yandex.tv.home")
         val home = snapshot.home.resolved ?: return false
