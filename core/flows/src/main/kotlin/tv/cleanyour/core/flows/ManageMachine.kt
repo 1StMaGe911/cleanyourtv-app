@@ -467,7 +467,7 @@ class ManageMachine(
                     facts.sdk == 30 &&
                     facts.fingerprint.startsWith("LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/")
             } == true
-            val exactLeranProfile = profile?.id == "leran-32sn4500" && profile.isCandidate
+            val exactLeranProfile = profile?.let { it.id == "leran-32sn4500" && it.isCandidate } == true
             val placeholderHome = resolution.resolved?.let(HomePlaceholder::isPlaceholder) == true
             val yandexClaimant = resolution.claimants.any { it.component.pkg.value == "com.yandex.tv.home" }
             val noHomeWizard = snapshot?.let { HomeSwitchRisk.homeWizards(profile, it).isEmpty() } == true
