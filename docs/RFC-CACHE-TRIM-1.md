@@ -21,6 +21,15 @@ The step must:
 5. Keep the operation opt-in until compatibility and device coverage are demonstrated; it must not be silently included in a one-button destructive plan.
 6. Record the command result and both probe outcomes in the plan journal using fixed, non-sensitive fields. Never record package data, file paths or account information.
 
+## AOSP command semantics checked
+
+The AOSP Android 11 and Android 14 `PackageManagerShellCommand.runTrimCaches()` implementations both accept a desired free-space threshold, parse an optional K/M/G suffix, and call `freeStorageAndNotify`. The command argument is therefore **the desired free space to reach**, not the number of bytes to delete. Use a fixed target such as `512M` only after device testing confirms that the TV's `/data` accounting corresponds to the internal storage volume used by Package Manager.
+
+- Android 11 source: https://android.googlesource.com/platform/frameworks/base/+/android11-release/services/core/java/com/android/server/pm/PackageManagerShellCommand.java
+- Android 14 source: https://github.com/aosp-mirror/platform_frameworks_base/blob/android-14.0.0_r1/services/core/java/com/android/server/pm/PackageManagerShellCommand.java
+
+This confirms the command parser and Package Manager call path in AOSP, not that every OEM TV exposes or implements it identically. Device-level checks on the LERAN Android 11 TV and a representative Android 14 TV remain mandatory. The command waits for the storage observer to finish, so the ADB execution timeout must be chosen and tested deliberately; timeout means the result is unknown and must not trigger a fallback deletion.
+
 ## Safety boundaries
 
 - This is cache trimming only. It must not clear application data, app preferences, accounts, login sessions, databases, downloads, photos, documents, or user-created files.
