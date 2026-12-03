@@ -327,7 +327,6 @@ class SetupMachine(
     private var lastPauseLogged: RunState.Paused? = null
     private var lastDecision: HomeDecision? = null
     // Owner-approved one-touch path for the exact LERAN 32SN4500 firmware only.
-    private var autoRunLeranSetup = false
 
     private var discoveryJob: Job? = null
     private var pollJob: Job? = null
@@ -781,16 +780,9 @@ class SetupMachine(
             if (candidate != null) {
                 deps.log.line("setup: candidate list ${candidate.id} offered")
                 mutableExtras.update { it.copy(candidate = CandidateOffer.of(candidate), candidateTried = false) }
-                if (isLeran32Sn4500Candidate(facts, candidate)) {
-                    // This exact device/profile was explicitly approved by the owner. Its only
-                    // optional package remains opt-in; the normal planner still enforces all guards.
-                    autoRunLeranSetup = true
-                    candidateChosen(true)
-                }
             } else replan(record)
         }
         ok.exceptionOrNull()?.let { e ->
-            autoRunLeranSetup = false
             deps.log.line("setup: probe failed ${LogCodes.withDetail(e)}")
             val case = if (e is AdbException) StopCase.CONNECTION_LOST else StopCase.PROBE_FAILED
             send(Ev.Stop(tvId, card(case, null, args = mapOf("done" to 0, "total" to 0))))
@@ -1073,24 +1065,6 @@ class SetupMachine(
                         reportSentAtMs = sent?.atMs)
                 }
                 send(Ev.PlanReady(record.id, r.plan, draft.level))
-                if (autoRunLeranSetup) {
-                    autoRunLeranSetup = false
-                    // Re-check the resolved profile as well as the firmware identity. If saving the
-                    // candidate choice failed, resolveFor may have fallen back to a brand-safe set;
-                    // that must never inherit the one-touch approval.
-                    val exactProfile: Profile? = (res as? ProfileResolution.Exact)?.profile
-                    val currentFacts: DeviceFacts? = deviceFacts
-                    val exactCandidate = exactProfile != null && currentFacts != null &&
-                        isLeran32Sn4500Candidate(currentFacts, exactProfile)
-                    // Only auto-apply the exact approved candidate when the normal planner confirms
-                    // the HOME switch is safe. Otherwise keep the normal review/safety UI.
-                    if (possible && exactCandidate) scope.launch {
-                        val found = state.first { it is SetupState.Found && it.tvId == record.id } as SetupState.Found
-                        makeItClean(found.plan, null)
-                    } else if (!exactCandidate) {
-                        deps.log.line("setup: LERAN one-touch stopped because the exact candidate profile was not resolved")
-                    }
-                }
             }
             // 0.3.4 (issues #171, #187, #220): the reasons go in the log (an app the person installed
             // is not named), and the card says what happened: the TV answered and nothing was
