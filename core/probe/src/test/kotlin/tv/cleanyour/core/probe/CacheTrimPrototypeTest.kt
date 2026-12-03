@@ -48,6 +48,16 @@ class CacheTrimPrototypeTest {
         assertEquals(640, result.freeMbAfter)
         assertEquals(460, result.freeMbDelta)
         assertTrue(result.commandSucceeded)
+        assertFalse(result.commandOutputTruncated)
+    }
+
+    @Test fun truncatedCommandOutputIsNotReportedAsSuccess() = runBlocking {
+        val result = CacheTrimPrototype.run(
+            readFreeDataMb = { 256 },
+            execute = { _, _ -> ExecResult(0, "", "", true, 100) },
+        )
+        assertFalse(result.commandSucceeded)
+        assertTrue(result.commandOutputTruncated)
     }
 
     @Test fun failedCommandIsReportedAndStillMeasuresActualStorage() = runBlocking {
