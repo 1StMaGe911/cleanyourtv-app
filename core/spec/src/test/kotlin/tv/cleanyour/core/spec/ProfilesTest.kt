@@ -759,7 +759,7 @@ class ProfilesTest {
         val root = File(Fixtures.repoRoot, "core/spec/release-candidates")
         val meta = ProfileMeta.decode(File(root, "candidate-meta.json").readText()).profiles.getValue("leran-32sn4500")
         val source = File(root, "leran-32sn4500/debloat.txt").readText()
-        val candidate = DebloatTxtParser.parse(source, "leran-32sn4500", meta)
+        val candidate = DebloatTxt.parse(source, "leran-32sn4500", meta)
 
         assertTrue(PackageName("com.yandex.tv.home") in candidate.neverDisable,
             "Yandex HOME remains protected outside the guarded HOME takeover")
