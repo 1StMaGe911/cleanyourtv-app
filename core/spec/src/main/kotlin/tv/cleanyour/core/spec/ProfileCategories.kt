@@ -99,8 +99,11 @@ object KnownLaunchers {
     val LEANBACK = Component(PackageName("com.google.android.leanbacklauncher"), ".MainActivity")
     val LAUNCHERX = Component(PackageName("com.google.android.apps.tv.launcherx"), ".home.HomeActivity")
     val FIRE_TV = Component(PackageName("com.amazon.tv.launcher"), ".ui.HomeActivity_vNext")
+    // Yandex TV is the stock HOME on the LERAN 32SN4500 profile. Keep it in the allowlist so
+    // DebloatTxt.parse does not drop the curated stockLaunchers entry via mapNotNull.
+    val YANDEX_TV = Component(PackageName("com.yandex.tv.home"), ".HomeActivity")
 
-    val byPackage: Map<PackageName, Component> = listOf(TVLAUNCHER, LEANBACK, LAUNCHERX, FIRE_TV).associateBy { it.pkg }
+    val byPackage: Map<PackageName, Component> = listOf(TVLAUNCHER, LEANBACK, LAUNCHERX, FIRE_TV, YANDEX_TV).associateBy { it.pkg }
 
     // What an unknown model may hand HOME back to (ProfileResolution.None and the sure sets).
     val generic: List<Component> = listOf(TVLAUNCHER, LEANBACK, LAUNCHERX)
