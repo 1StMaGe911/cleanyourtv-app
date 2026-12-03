@@ -1,0 +1,46 @@
+# RFC-CACHE-TRIM-1: guarded Android cache trimming with before/after storage probes
+
+## Status
+
+Proposed; not implemented. This RFC does not authorize a new operation in the frozen `:core:model` interface. It needs the repository's required Fable sign-off before implementation.
+
+## Problem
+
+The cleanup flow should be able to reclaim temporary application cache space without deleting app data, settings, accounts, credentials, saved files or other user content. The current storage probe reports free space, but there is no cache-trimming operation.
+
+## Smallest safe change
+
+Add one explicit, separately reported cache-trim step using Android Package Manager's `pm trim-caches` command, with a fixed, bounded target and no shell-built package paths. Do not use `rm`, wildcard deletion, direct traversal of `/data/data`, or per-package `clear` commands. Do not call `pm clear` or uninstall packages as part of this step.
+
+The step must:
+
+1. Read free space on `/data` with the existing `ProbeKind.DF_DATA` / `ProbeScripts.FREE_DATA` path and parser.
+2. Check that the TV's Android build exposes the required Package Manager command. A failed or ambiguous capability check means skip the step; it must not fall back to manual deletion.
+3. Invoke only the fixed `pm trim-caches <target>` command, with the target represented in a validated, bounded unit and value. The target must not come from arbitrary user text.
+4. Read free space again using the same probe and report the measured difference. If either measurement fails, report that the result is unknown rather than inventing a freed-space value.
+5. Keep the operation opt-in until compatibility and device coverage are demonstrated; it must not be silently included in a one-button destructive plan.
+6. Record the command result and both probe outcomes in the plan journal using fixed, non-sensitive fields. Never record package data, file paths or account information.
+
+## Safety boundaries
+
+- This is cache trimming only. It must not clear application data, app preferences, accounts, login sessions, databases, downloads, photos, documents, or user-created files.
+- Android/Package Manager decides which eligible caches to trim. The app must not claim that every cache is removed or that a specific amount will be freed.
+- Cache contents can be regenerated, but the exact deleted cache bytes cannot be restored by Undo. Undo therefore reports the trim as non-reversible; it must not pretend to restore cache contents.
+- A zero or negative measured difference is a valid result. It can mean no eligible cache was trimmed or that storage accounting changed during the measurement.
+- A command error, unsupported Android version, malformed output, timeout, or failed post-probe must stop this step safely. No alternate deletion path is permitted.
+- The step must not change package enabled states, HOME assignment, permissions, settings, or reboot state.
+
+## Compatibility and evidence required before release
+
+Do not infer support from Android version alone. Verify the command's availability and accepted target syntax on representative Android TV builds, including Android 11 (API 30) and Android 14 (API 34), and record the exact build fingerprint and observed result in the test evidence. Include a TV where the command is absent or rejects the syntax and confirm that the planner skips it safely.
+
+The implementation must use fixed command templates with golden tests, strict parsing tests for free-space output (including busybox/wrapped rows and malformed values), fake-adbd tests for success, unsupported command, non-zero exit, timeout, and before/after probe failures, plus planner tests proving that no app-data or package-clear operation is emitted.
+
+## Acceptance criteria
+
+- No new operation is added to frozen `:core:model` until this RFC is approved.
+- No manual filesystem deletion or `pm clear` command exists in the generated plan.
+- Unsupported or uncertain devices skip the trim step without affecting the rest of the cleanup or rollback.
+- The UI labels the action as cache trimming, shows before/after free space only when both readings are valid, and states that Undo cannot restore trimmed cache bytes.
+- Automated tests cover the safety boundaries and all failure paths above.
+- A release note explicitly says that cache files may be regenerated and that Undo does not restore the exact cache contents.
