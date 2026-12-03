@@ -582,7 +582,7 @@ class DefaultPlanner(
             // really starts ("Status: ok" from am start -W, ShellRenderer.check). The step CONTINUEs;
             // the engine opens the section only when it is done (RF-LAUNCHER-240 F3), so a launcher
             // that does not start ends the run cleanly with the switch skipped.
-            step(Op.StartActivity(launcher, wait = true), null, GROUP_HOME, "Starting the new home screen", FailurePolicy.CONTINUE)
+            step(Op.StartActivity(launcher, wait = true), null, GROUP_HOME, "Starting the new home screen", if (deferYandexDisable) FailurePolicy.STOP_AND_ROLLBACK else FailurePolicy.CONTINUE)
             if (deferYandexDisable) {
                 // Yandex remains enabled while HOME is assigned and the TV is rebooted. The guarded
                 // section starts only after reboot, so its watchdog can verify persisted HOME and
