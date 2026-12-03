@@ -8,6 +8,7 @@ import tv.cleanyour.core.model.Op
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.model.PackageState
 import tv.cleanyour.core.model.Snapshot
+import tv.cleanyour.core.model.TestedInfo
 import tv.cleanyour.core.planner.PlannerFixtures.plan
 import tv.cleanyour.core.planner.PlannerFixtures.profile
 import tv.cleanyour.core.planner.PlannerFixtures.refused
@@ -96,8 +97,13 @@ class HomeChooserTest {
 
     @Test fun leranYandexHomeIsDisabledOnlyAfterTheNewHomeIsVerified() {
         val yandex = Component(PackageName("com.yandex.tv.home"), ".HomeActivity")
-        val leran = profile().copy(id = "leran-32sn4500", stockLaunchers = listOf(yandex), neverDisable = emptySet())
-        val s = snapshot(home = yandex, claimants = listOf(yandex), extra = mapOf(yandex.pkg to sys("Yandex TV")))
+        val leran = profile().copy(id = "leran-32sn4500", stockLaunchers = listOf(yandex), neverDisable = emptySet(),
+            tested = TestedInfo("owner-approved test", "4324037039", null, false, candidate = true))
+        val base = snapshot(home = yandex, claimants = listOf(yandex), extra = mapOf(yandex.pkg to sys("Yandex TV")))
+        val leranFacts = base.facts.copy(manufacturer = "LERAN", brand = "LERAN", model = "32SN4500",
+            device = "32SN4500.PT320AT02-5", sdk = 30,
+            fingerprint = "LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/RP1A.200720.011/4324037039:user/dev-keys")
+        val s = base.copy(facts = leranFacts).let { it.copy(contentHash = SnapshotCodec.hash(it)) }
         val setupPlan = plan(PlannerFixtures.setup(profile = leran), snapshot = s)
         val ops = setupPlan.steps.map { it.op }
         val setHome = ops.indexOf(Op.SetHome(PlannerFixtures.launcher))
