@@ -2,6 +2,10 @@ package tv.cleanyour.core.probe
 
 import tv.cleanyour.core.model.RawShell
 import tv.cleanyour.core.model.ShellLine
+import tv.cleanyour.core.session.ExecResult
+import tv.cleanyour.core.session.ExecSpec
+import tv.cleanyour.core.session.RetryClass
+import tv.cleanyour.core.session.TvSession
 
 /**
  * Non-wired prototype for RFC-CACHE-TRIM-1.
@@ -20,4 +24,41 @@ internal object CacheTrimPrototype {
     const val IDLE_TIMEOUT_MS = 120_000L
 
     val COMMAND = ShellLine("pm trim-caches $DESIRED_FREE_SPACE")
+
+    data class Result(
+        val freeMbBefore: Int,
+        val freeMbAfter: Int,
+        val commandExit: Int,
+    ) {
+        val freeMbDelta: Int get() = freeMbAfter - freeMbBefore
+        val commandSucceeded: Boolean get() = commandExit == 0
+    }
+
+    /**
+     * Measures /data before and after the single, non-retried PM request.
+     * Exceptions are deliberately propagated: in particular, a command timeout
+     * is an unknown outcome and must never trigger a second trim command.
+     */
+    suspend fun run(
+        readFreeDataMb: suspend () -> Int,
+        execute: suspend (ShellLine, ExecSpec) -> ExecResult,
+    ): Result {
+        val before = readFreeDataMb()
+        val command = execute(
+            COMMAND,
+            ExecSpec(
+                timeoutMs = TOTAL_TIMEOUT_MS,
+                idleTimeoutMs = IDLE_TIMEOUT_MS,
+                retry = RetryClass.NEVER,
+            ),
+        )
+        val after = readFreeDataMb()
+        return Result(before, after, command.exit)
+    }
+
+    suspend fun run(session: TvSession, prober: AdbProber): Result =
+        run(
+            readFreeDataMb = { prober.freeDataMb(session) },
+            execute = { line, spec -> session.exec(line, spec) },
+        )
 }
