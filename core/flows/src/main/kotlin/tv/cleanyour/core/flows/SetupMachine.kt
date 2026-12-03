@@ -790,6 +790,7 @@ class SetupMachine(
             } else replan(record)
         }
         ok.exceptionOrNull()?.let { e ->
+            autoRunLeranSetup = false
             deps.log.line("setup: probe failed ${LogCodes.withDetail(e)}")
             val case = if (e is AdbException) StopCase.CONNECTION_LOST else StopCase.PROBE_FAILED
             send(Ev.Stop(tvId, card(case, null, args = mapOf("done" to 0, "total" to 0))))
@@ -1085,6 +1086,7 @@ class SetupMachine(
             // changed, but there is no plan we can run safely. Before, it was the PROBE_FAILED card,
             // which said the TV had stopped answering.
             is PlanResult.Refused -> {
+                autoRunLeranSetup = false
                 deps.log.line("setup: plan refused")
                 for (reason in r.reasons.distinct().take(REASONS_LOGGED)) deps.log.line("setup: refused because ${LogCodes.reason(reason, snap, deps.facts)}")
                 send(Ev.Stop(record.id, card(StopCase.PLAN_REFUSED, null)))
