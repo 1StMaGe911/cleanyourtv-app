@@ -268,3 +268,5 @@ a long filesystem name, and numbers only. `InstallStorage` (`:core:engine`) hold
 The chooser card of #3301 and #3305 is words only: `SetupMachine` reads the check's "got
 android/com.android.internal.app.ResolverActivity" from the journal and names the Home claimants the
 person installed on the card (never in the log or the report). Two `CopyKey`s are added.
+
+The RFC also records that the existing `df -k /data` probe is strict and reports `/data` available MiB, and that ADB's default 30 s total / 10 s idle limits may be too short for a quiet Package Manager trim; explicit limits and timeout behavior require device tests.
