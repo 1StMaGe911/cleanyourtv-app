@@ -1074,11 +1074,19 @@ class SetupMachine(
                 send(Ev.PlanReady(record.id, r.plan, draft.level))
                 if (autoRunLeranSetup) {
                     autoRunLeranSetup = false
-                    // Only auto-apply when the normal planner confirms the HOME switch is safe.
-                    // Otherwise leave the reviewed plan on screen and let its existing safety UX explain why.
-                    if (possible) scope.launch {
+                    // Re-check the resolved profile as well as the firmware identity. If saving the
+                    // candidate choice failed, resolveFor may have fallen back to a brand-safe set;
+                    // that must never inherit the one-touch approval.
+                    val exactCandidate = (res as? ProfileResolution.Exact)?.profile?.let { profile ->
+                        deviceFacts?.let { isLeran32SN4500Candidate(it, profile) }
+                    } == true
+                    // Only auto-apply the exact approved candidate when the normal planner confirms
+                    // the HOME switch is safe. Otherwise keep the normal review/safety UI.
+                    if (possible && exactCandidate) scope.launch {
                         val found = state.first { it is SetupState.Found && it.tvId == record.id } as SetupState.Found
                         makeItClean(found.plan, null)
+                    } else if (!exactCandidate) {
+                        deps.log.line("setup: LERAN one-touch stopped because the exact candidate profile was not resolved")
                     }
                 }
             }
