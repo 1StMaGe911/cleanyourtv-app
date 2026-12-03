@@ -305,7 +305,6 @@
       "setupWraith": null,
       "quirks": [],
       "neverDisable": [
-        "com.yandex.android.advid",
         "com.yandex.tv.home",
         "com.yandex.tv.settings",
         "com.yandex.tv.services",
@@ -349,12 +348,20 @@
         "Optional preinstalled game (owner choice)": {
           "category": "preloads",
           "ask": true
+        },
+        "Yandex advertising identifier": {
+          "category": "ads",
+          "ask": false
         }
       },
       "packages": {
         "es.tvgam.two048maniac.ykz": {
           "category": "preloads",
           "ask": true
+        },
+        "com.yandex.android.advid": {
+          "category": "ads",
+          "ask": false
         }
       }
     }
