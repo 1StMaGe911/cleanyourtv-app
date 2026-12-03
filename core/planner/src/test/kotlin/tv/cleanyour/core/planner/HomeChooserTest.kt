@@ -116,7 +116,8 @@ class HomeChooserTest {
         assertTrue(Op.Enable(yandex.pkg) in setupPlan.sections.single().rollback, "rollback re-enables Yandex before restoring its HOME")
 
         val otherProfile = leran.copy(id = "another-tv")
-        val other = plan(PlannerFixtures.setup(profile = otherProfile), snapshot = s)
+        val noWizard = s.copy(packages = s.packages - PlannerFixtures.wizard).let { it.copy(contentHash = SnapshotCodec.hash(it)) }
+        val other = plan(PlannerFixtures.setup(profile = otherProfile), snapshot = noWizard)
         val otherOps = other.steps.map { it.op }
         assertTrue(otherOps.indexOf(Op.Disable(yandex.pkg)) < otherOps.indexOf(Op.SetHome(PlannerFixtures.launcher)),
             "the delayed disable is limited to the exact LERAN profile")
