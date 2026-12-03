@@ -1077,9 +1077,10 @@ class SetupMachine(
                     // Re-check the resolved profile as well as the firmware identity. If saving the
                     // candidate choice failed, resolveFor may have fallen back to a brand-safe set;
                     // that must never inherit the one-touch approval.
-                    val exactCandidate = (res as? ProfileResolution.Exact)?.profile?.let { profile ->
-                        deviceFacts?.let { isLeran32SN4500Candidate(it, profile) }
-                    } == true
+                    val exactProfile: Profile? = (res as? ProfileResolution.Exact)?.profile
+                    val currentFacts: DeviceFacts? = deviceFacts
+                    val exactCandidate = exactProfile != null && currentFacts != null &&
+                        this.isLeran32SN4500Candidate(currentFacts, exactProfile)
                     // Only auto-apply the exact approved candidate when the normal planner confirms
                     // the HOME switch is safe. Otherwise keep the normal review/safety UI.
                     if (possible && exactCandidate) scope.launch {
