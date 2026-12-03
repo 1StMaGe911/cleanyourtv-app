@@ -771,7 +771,7 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
             SectionLabel("Состояние системных лаунчеров")
             Body(d.packageStates.entries.joinToString("\n") { (pkg, status) -> "$pkg · $status" }.ifBlank { "Нет данных" }, Modifier.padding(top = 4.dp))
             Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(d.capturedAtMs))}. Настройки и приложения не менялись.", Modifier.padding(top = 8.dp))
-            SecondaryButton("Скопировать отчёт HOME", { onIntent(ManageIntent.CopyHomeDiagnostics) }, Modifier.padding(top = 8.dp))
+            SecondaryButton("Скопировать диагностику настройки", { onIntent(ManageIntent.CopyHomeDiagnostics) }, Modifier.padding(top = 8.dp))
         }
         SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp), enabled = !state.homeDiagnosticsLoading && !state.offline)
     }
