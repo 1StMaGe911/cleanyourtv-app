@@ -754,4 +754,25 @@ class ProfilesTest {
         val everyUpstream = examples.flatMap { e -> DebloatTxtParser.parse(e.debloatTxt, e.folder).groups.flatMap { g -> g.packages.map { it.name } } }.distinct()
         assertEquals(emptyList(), everyUpstream.filter { facts.lookup(it) == null })
     }
+
+    @Test fun leranCandidateAutoDisablesOnlyTheVerifiedAdvertisingId() {
+        val root = File(Fixtures.repoRoot, "core/spec/release-candidates")
+        val meta = ProfileMeta.decode(File(root, "candidate-meta.json").readText()).profiles.getValue("leran-32sn4500")
+        val source = File(root, "leran-32sn4500/debloat.txt").readText()
+        val candidate = DebloatTxtParser.parse(source, "leran-32sn4500", meta)
+
+        assertTrue(PackageName("com.yandex.tv.home") in candidate.neverDisable,
+            "Yandex HOME remains protected outside the guarded HOME takeover")
+        assertTrue(PackageName("com.yandex.tv.services") in candidate.neverDisable)
+        assertTrue(PackageName("com.mediatek.tvinput") in candidate.neverDisable)
+
+        val ads = candidate.groups.single { it.id == "ads" }
+        assertEquals(GroupDefault.DISABLE, ads.default)
+        assertEquals(listOf("com.yandex.android.advid"), ads.packages.map { it.name.value })
+
+        val preloads = candidate.groups.single { it.id == "preloads" }
+        assertEquals(GroupDefault.ASK, preloads.default)
+        assertEquals(listOf("es.tvgam.two048maniac.ykz"), preloads.packages.map { it.name.value })
+    }
+
 }
