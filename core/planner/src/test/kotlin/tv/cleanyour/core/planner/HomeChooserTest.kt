@@ -93,4 +93,27 @@ class HomeChooserTest {
         val p = plan(PlannerFixtures.setup(), snapshot = tv(stock, listOf(stock)))
         assertEquals(stock, p.steps.single { it.op is Op.SetHome }.prior?.home)
     }
+
+    @Test fun leranYandexHomeIsDisabledOnlyAfterTheNewHomeIsVerified() {
+        val yandex = Component(PackageName("com.yandex.tv.home"), ".HomeActivity")
+        val leran = profile().copy(id = "leran-32sn4500", stockLaunchers = listOf(yandex), neverDisable = emptySet())
+        val s = snapshot(home = yandex, claimants = listOf(yandex), extra = mapOf(yandex.pkg to sys("Yandex TV")))
+        val setupPlan = plan(PlannerFixtures.setup(profile = leran), snapshot = s)
+        val ops = setupPlan.steps.map { it.op }
+        val setHome = ops.indexOf(Op.SetHome(PlannerFixtures.launcher))
+        val verifies = ops.withIndex().filter { it.value == Op.VerifyHome(PlannerFixtures.launcher) }.map { it.index }
+        val disableYandex = ops.indexOf(Op.Disable(yandex.pkg))
+
+        assertEquals(2, verifies.size, "HOME is checked before and after Yandex is disabled")
+        assertTrue(setHome < verifies[0] && verifies[0] < disableYandex && disableYandex < verifies[1], ops.toString())
+        assertEquals(verifies[1], setupPlan.sections.single().to, "the guarded check includes the post-disable HOME verification")
+        assertTrue(Op.Enable(yandex.pkg) in setupPlan.sections.single().rollback, "rollback re-enables Yandex before restoring its HOME")
+
+        val otherProfile = leran.copy(id = "another-tv")
+        val other = plan(PlannerFixtures.setup(profile = otherProfile), snapshot = s)
+        val otherOps = other.steps.map { it.op }
+        assertTrue(otherOps.indexOf(Op.Disable(yandex.pkg)) < otherOps.indexOf(Op.SetHome(PlannerFixtures.launcher)),
+            "the delayed disable is limited to the exact LERAN profile")
+    }
+
 }
