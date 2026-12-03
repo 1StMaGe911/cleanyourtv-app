@@ -45,6 +45,9 @@ import tv.cleanyour.core.spec.resolveFor
 import tv.cleanyour.core.store.Clock
 import tv.cleanyour.core.store.IdGen
 
+private const val LERAN_YANDEX_PROFILE_ID = "leran-32sn4500"
+private val YANDEX_HOME_PACKAGE = PackageName("com.yandex.tv.home")
+
 // The planner (PRODUCT-SPEC 5.8): pure, one plan per request, every op rendered through the one
 // renderer so the plan screen, the hash and the executor see the same lines. Protected packages
 // never reach a step (Denylist, applied here and again by the executor with live facts).
@@ -558,7 +561,13 @@ class DefaultPlanner(
             }
             // D25: the stock launcher is disabled unless the profile keeps it enabled (quirk or
             // never_disable) or the rule keeps it on for this TV's facts (persistent, an input).
-            val keepStockEnabled = (profile != null && Quirk.STOCK_LAUNCHER_KEEP_ENABLED in profile.quirks) || !mayGoOff(stock.pkg)
+            // The LERAN profile keeps Yandex enabled until our HOME assignment has been verified.
+            // It is disabled only inside the guarded section, after the first VerifyHome; a second
+            // VerifyHome and the user's Home-button check then prove the new launcher still holds.
+            val deferYandexDisable = profile?.id == LERAN_YANDEX_PROFILE_ID && stock.pkg == YANDEX_HOME_PACKAGE
+            val keepStockEnabled = (profile != null && Quirk.STOCK_LAUNCHER_KEEP_ENABLED in profile.quirks) ||
+                !mayGoOff(stock.pkg) || deferYandexDisable
+            val stockWillBeDisabled = !keepStockEnabled || (deferYandexDisable && !isOff(stock.pkg))
             // Issue #1944: a factory test app that answers Home and that a tested list switches off
             // (HomePlaceholder.FACTORY_HOMES_OFF) goes off before the TV's own home screen, as the
             // MOOQ0 list's header says, unless the clean-up above already does it. At priority 0 it
@@ -581,7 +590,11 @@ class DefaultPlanner(
             if (wizard != null) disable(wizard, GROUP_HOME, FailurePolicy.STOP_AND_ROLLBACK, NARRATION_WIZARD)
             // WP4 (B5): the prior is the home screen the TV goes back to; never the chooser or a placeholder.
             step(Op.SetHome(launcher), Prior(home = StockHome.recorded(snapshot, stock)), GROUP_HOME, "Making the new home screen the default", FailurePolicy.STOP_AND_ROLLBACK)
-            val to = step(Op.VerifyHome(launcher), null, GROUP_HOME, "Checking the home screen", FailurePolicy.STOP_AND_ROLLBACK)
+            val verifiedBeforeYandexDisable = step(Op.VerifyHome(launcher), null, GROUP_HOME, "Checking the home screen", FailurePolicy.STOP_AND_ROLLBACK)
+            val to = if (deferYandexDisable && !isOff(stock.pkg)) {
+                disable(stock.pkg, GROUP_HOME, FailurePolicy.STOP_AND_ROLLBACK, "Switching off Yandex Home after checking the new home screen")
+                step(Op.VerifyHome(launcher), null, GROUP_HOME, "Checking the new home screen after switching off Yandex", FailurePolicy.STOP_AND_ROLLBACK)
+            } else verifiedBeforeYandexDisable
             step(Op.ConfirmHome(token), null, GROUP_HOME, "Confirming the new home screen", FailurePolicy.CONTINUE)
             step(Op.KillWatchdog(token), null, GROUP_HOME, "Disarming the safety timer", FailurePolicy.CONTINUE)
             if (from < 0 || to < 0) return
@@ -589,7 +602,7 @@ class DefaultPlanner(
             // Step R (section 3.4): defuse both layers first, then the TV's own home screen back.
             val rollback: List<Op> = listOfNotNull(
                 Op.ConfirmHome(token), Op.KillWatchdog(token),
-                if (keepStockEnabled) null else Op.Enable(stock.pkg), wizard?.let { Op.Enable(it) },
+                if (stockWillBeDisabled) Op.Enable(stock.pkg) else null, wizard?.let { Op.Enable(it) },
             ) + factoryHomes.map { Op.Enable(it) } + listOf(Op.SetHome(stock), Op.VerifyHome(stock), Op.PressHome)
             // Focus on any of these after the HOME key means the takeover did not hold: the TV's
             // own home screens, the setup wizard, the resolver (package android, admitted by
