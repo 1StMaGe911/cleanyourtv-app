@@ -326,6 +326,8 @@ class SetupMachine(
     // pause the collector never saw, and neither path logs the same pause twice.
     private var lastPauseLogged: RunState.Paused? = null
     private var lastDecision: HomeDecision? = null
+    // Owner-approved one-touch path for the exact LERAN 32SN4500 firmware only.
+    private var autoRunLeranSetup = false
 
     private var discoveryJob: Job? = null
     private var pollJob: Job? = null
@@ -779,6 +781,12 @@ class SetupMachine(
             if (candidate != null) {
                 deps.log.line("setup: candidate list ${candidate.id} offered")
                 mutableExtras.update { it.copy(candidate = CandidateOffer.of(candidate), candidateTried = false) }
+                if (isLeran32Sn4500Candidate(facts, candidate)) {
+                    // This exact device/profile was explicitly approved by the owner. Its only
+                    // optional package remains opt-in; the normal planner still enforces all guards.
+                    autoRunLeranSetup = true
+                    candidateChosen(true)
+                }
             } else replan(record)
         }
         ok.exceptionOrNull()?.let { e ->
@@ -787,6 +795,17 @@ class SetupMachine(
             send(Ev.Stop(tvId, card(case, null, args = mapOf("done" to 0, "total" to 0))))
         }
     }
+
+    // The automatic path is deliberately narrower than the candidate profile match: exact
+    // model, device, maker, Android version and firmware family must all match.
+    private fun isLeran32Sn4500Candidate(facts: DeviceFacts, profile: Profile): Boolean =
+        profile.id == "leran-32sn4500" && profile.isCandidate &&
+            facts.brand.equals("LERAN", true) &&
+            facts.manufacturer.equals("LERAN", true) &&
+            facts.model == "32SN4500" &&
+            facts.device == "32SN4500.PT320AT02-5" &&
+            facts.sdk == 30 &&
+            facts.fingerprint.startsWith("LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/")
 
     // Test build: the answer on the candidate card. It is kept (CandidateChoices) before the TV is
     // resolved again, so the plan, the engine's live check, Manage and the TV report all use the
@@ -1051,6 +1070,15 @@ class SetupMachine(
                         reportSentAtMs = sent?.atMs)
                 }
                 send(Ev.PlanReady(record.id, r.plan, draft.level))
+                if (autoRunLeranSetup) {
+                    autoRunLeranSetup = false
+                    // Only auto-apply when the normal planner confirms the HOME switch is safe.
+                    // Otherwise leave the reviewed plan on screen and let its existing safety UX explain why.
+                    if (possible) scope.launch {
+                        val found = state.first { it is SetupState.Found && it.tvId == record.id } as SetupState.Found
+                        makeItClean(found.plan, null)
+                    }
+                }
             }
             // 0.3.4 (issues #171, #187, #220): the reasons go in the log (an app the person installed
             // is not named), and the card says what happened: the TV answered and nothing was
