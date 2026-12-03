@@ -583,14 +583,28 @@ class DefaultPlanner(
             // the engine opens the section only when it is done (RF-LAUNCHER-240 F3), so a launcher
             // that does not start ends the run cleanly with the switch skipped.
             step(Op.StartActivity(launcher, wait = true), null, GROUP_HOME, "Starting the new home screen", FailurePolicy.CONTINUE)
+            if (deferYandexDisable) {
+                // Yandex remains enabled while HOME is assigned and the TV is rebooted. The guarded
+                // section starts only after reboot, so its watchdog can verify persisted HOME and
+                // restore Yandex if the assignment did not survive the restart.
+                step(Op.SetHome(launcher), Prior(home = StockHome.recorded(snapshot, stock)), GROUP_HOME,
+                    "Making the new home screen the default", FailurePolicy.STOP_AND_ROLLBACK)
+                step(Op.VerifyHome(launcher), null, GROUP_HOME, "Checking the home screen before restart", FailurePolicy.STOP_AND_ROLLBACK)
+                step(Op.Reboot, null, GROUP_HOME, "Restarting the TV to check that HOME is saved", FailurePolicy.CONTINUE)
+            }
             step(Op.Mkdir(RemoteDir.TMP), null, GROUP_HOME, "Preparing the safety timer", FailurePolicy.CONTINUE)
             val from = step(Op.ArmHomeWatchdog(stock, watchdogSeconds, token), null, GROUP_HOME, "Arming the safety timer", FailurePolicy.STOP_AND_ROLLBACK)
             for (pkg in factoryHomes) disable(pkg, GROUP_HOME, FailurePolicy.STOP_AND_ROLLBACK, "Switching off ${name(pkg)}, which also answers the Home button")
             if (!keepStockEnabled) disable(stock.pkg, GROUP_HOME, FailurePolicy.STOP_AND_ROLLBACK, "Switching off the TV's own home screen")
             if (wizard != null) disable(wizard, GROUP_HOME, FailurePolicy.STOP_AND_ROLLBACK, NARRATION_WIZARD)
             // WP4 (B5): the prior is the home screen the TV goes back to; never the chooser or a placeholder.
-            step(Op.SetHome(launcher), Prior(home = StockHome.recorded(snapshot, stock)), GROUP_HOME, "Making the new home screen the default", FailurePolicy.STOP_AND_ROLLBACK)
-            val verifiedBeforeYandexDisable = step(Op.VerifyHome(launcher), null, GROUP_HOME, "Checking the home screen", FailurePolicy.STOP_AND_ROLLBACK)
+            if (!deferYandexDisable) {
+                step(Op.SetHome(launcher), Prior(home = StockHome.recorded(snapshot, stock)), GROUP_HOME,
+                    "Making the new home screen the default", FailurePolicy.STOP_AND_ROLLBACK)
+            }
+            val verifiedBeforeYandexDisable = step(Op.VerifyHome(launcher), null, GROUP_HOME,
+                if (deferYandexDisable) "Checking the home screen after restart" else "Checking the home screen",
+                FailurePolicy.STOP_AND_ROLLBACK)
             val to = if (deferYandexDisable && !isOff(stock.pkg)) {
                 disable(stock.pkg, GROUP_HOME, FailurePolicy.STOP_AND_ROLLBACK, "Switching off Yandex Home after checking the new home screen")
                 step(Op.VerifyHome(launcher), null, GROUP_HOME, "Checking the new home screen after switching off Yandex", FailurePolicy.STOP_AND_ROLLBACK)
