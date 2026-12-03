@@ -43,3 +43,5 @@ Record the exact command output and both `df` outputs. Do not rerun automaticall
 ## Release gate
 
 This prototype must remain disconnected from the planner, UI, and release APK until the frozen operation interface review is resolved, CI passes, and device validation is recorded for supported firmware.
+
+<!-- CI trigger: documentation-only update; no runtime behavior changed. -->
