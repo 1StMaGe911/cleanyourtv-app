@@ -564,7 +564,7 @@ class DefaultPlanner(
             // The LERAN profile keeps Yandex enabled until our HOME assignment has been verified.
             // It is disabled only inside the guarded section, after the first VerifyHome; a second
             // VerifyHome and the user's Home-button check then prove the new launcher still holds.
-            val deferYandexDisable = profile?.id == LERAN_YANDEX_PROFILE_ID && profile.isCandidate && stock.pkg == YANDEX_HOME_PACKAGE
+            val deferYandexDisable = profile?.let { it.id == LERAN_YANDEX_PROFILE_ID && it.isCandidate } == true && stock.pkg == YANDEX_HOME_PACKAGE
             val keepStockEnabled = (profile != null && Quirk.STOCK_LAUNCHER_KEEP_ENABLED in profile.quirks) ||
                 !mayGoOff(stock.pkg) || deferYandexDisable
             val stockWillBeDisabled = !keepStockEnabled || (deferYandexDisable && !isOff(stock.pkg))
