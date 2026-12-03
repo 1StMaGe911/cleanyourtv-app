@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "upstreamCommit": null,
+  "profiles": {
+    "leran-32sn4500": {
+      "match": {
+        "models": [
+          "32SN4500"
+        ],
+        "devices": [
+          "32SN4500.PT320AT02-5"
+        ],
+        "brand": "LERAN",
+        "sdkMin": 30,
+        "sdkMax": 30,
+        "fingerprintPrefix": "LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/"
+      },
+      "platform": "ANDROID_TV",
+      "stockLaunchers": [
+        "com.yandex.tv.home"
+      ],
+      "liveTv": null,
+      "setupWraith": null,
+      "quirks": [],
+      "neverDisable": [
+        "com.yandex.android.advid",
+        "com.yandex.tv.home",
+        "com.yandex.tv.settings",
+        "com.yandex.tv.services",
+        "com.yandex.tv.services.platform",
+        "com.yandex.tv.services.privileged",
+        "com.yandex.tv.setupwizard",
+        "com.yandex.tv.alice",
+        "com.awsmvision.filepulse",
+        "com.stb.factorymenu",
+        "com.yandex.tv.vendor.config",
+        "com.yandex.tv.input.efir",
+        "com.yandex.tv.live",
+        "com.yandex.tv.music",
+        "com.yandex.tv.videoplayer",
+        "com.yandex.tv.webplayer",
+        "com.yandex.tv.ytplayer",
+        "com.yandex.browser.tv",
+        "com.yandex.devices.appstore",
+        "com.yandex.devices.farm.companion",
+        "com.yandex.devices.player",
+        "com.yandex.io.sdk",
+        "com.yandex.launcher.updaterapp",
+        "com.yandex.prebuiltstub",
+        "com.yandex.server.SystemExtensionService",
+        "com.yandex.webview",
+        "com.mediatek.android.leanbacklauncher.partnercustomizer",
+        "com.mediatek.androidbox",
+        "com.mediatek.loadingequalizer",
+        "com.mediatek.network",
+        "com.mediatek.tvinput"
+      ],
+      "suggestedDock": [],
+      "tested": {
+        "by": "Drafted from owner-provided full LERAN 32SN4500 inventory; not reboot-tested",
+        "firmware": "4324037039",
+        "daysLivedWith": null,
+        "rebootTested": false,
+        "candidate": true
+      },
+      "groups": {
+        "Optional preinstalled game (owner choice)": {
+          "category": "preloads",
+          "ask": true
+        }
+      },
+      "packages": {
+        "es.tvgam.two048maniac.ykz": {
+          "category": "preloads",
+          "ask": true
+        }
+      }
+    }
+  }
+}
