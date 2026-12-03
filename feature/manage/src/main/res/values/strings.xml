@@ -374,4 +374,8 @@
     <string name="manage_startup_filter_boot">After boot</string>
     <string name="manage_startup_filter_locked">Before unlock</string>
     <string name="manage_startup_filter_empty">No receivers match this filter.</string>
+    <string name="manage_clean_again_confirm_title">Run setup again?</string>
+    <string name="manage_clean_again_confirm_body">The setup wizard will reconnect to this TV and check its current settings. No changes will be made until you confirm the actions on the next screens.</string>
+    <string name="manage_clean_again_confirm_yes">Continue</string>
+    <string name="manage_clean_again_confirm_no">Cancel</string>
 </resources>
