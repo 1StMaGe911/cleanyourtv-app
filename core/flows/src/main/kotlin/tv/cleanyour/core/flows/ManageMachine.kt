@@ -13,8 +13,6 @@ import tv.cleanyour.core.model.DebugState
 import tv.cleanyour.core.model.Level
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.model.TvId
-import tv.cleanyour.core.model.ShellLine
-import tv.cleanyour.core.session.ExecSpec
 import tv.cleanyour.core.model.HomeResolution
 import tv.cleanyour.core.planner.HomeHelper
 import tv.cleanyour.core.planner.HomeSwitchRisk
@@ -23,6 +21,7 @@ import tv.cleanyour.core.ops.HomePlaceholder
 import tv.cleanyour.core.planner.PutBackAdvice
 import tv.cleanyour.core.session.SessionHold
 import tv.cleanyour.core.spec.DockLayers
+import tv.cleanyour.core.probe.TerminalCommandRunner
 
 // M1, the app's home once a TV exists (UX 4.11 case A).
 data class TvCard(
@@ -517,7 +516,6 @@ class ManageMachine(
 
     // ADB terminal: run one bounded shell command on the currently selected TV session.
     // The session serializes shell calls and applies its package-manager safety guard.
-    @OptIn(tv.cleanyour.core.model.RawShell::class)
     private suspend fun runTerminalCommand(tvId: TvId, raw: String) {
         val command = raw.trim()
         if (command.isEmpty() || command.length > 512 || command.contains('\n') || command.contains('\r')) {
@@ -531,7 +529,7 @@ class ManageMachine(
             return
         }
         try {
-            val result = session.exec(ShellLine(command), ExecSpec(timeoutMs = 30_000, idleTimeoutMs = 10_000, stdoutCap = 64 * 1024, stderrCap = 16 * 1024))
+            val result = TerminalCommandRunner.run(session, command)
             val output = buildString {
                 if (result.stdout.isNotBlank()) append(result.stdout.trimEnd())
                 if (result.stderr.isNotBlank()) {
