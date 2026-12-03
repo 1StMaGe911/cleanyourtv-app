@@ -67,7 +67,7 @@ internal object SessionLines {
     val GETPROP = ShellLine("getprop")
     val BOOT_ID = ShellLine("cat /proc/sys/kernel/random/boot_id")
     val PM_PATH_ANDROID = ShellLine("pm path android")
-    val REBOOT = ShellLine("reboot")
+    val REBOOT = ShellLine("svc power reboot")
 
     // RemotePath admits [A-Za-z0-9._-] segments under a fixed root, so the quoted path is inert.
     fun sha256sum(path: RemotePath): ShellLine = ShellLine("sha256sum '${path.absolute}'")
