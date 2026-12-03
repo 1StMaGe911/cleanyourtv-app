@@ -24,6 +24,7 @@
       "quirks": [],
       "neverDisable": [
         "com.yandex.tv.settings",
+        "com.yandex.tv.home",
         "com.yandex.tv.services",
         "com.yandex.tv.services.platform",
         "com.yandex.tv.services.privileged",
