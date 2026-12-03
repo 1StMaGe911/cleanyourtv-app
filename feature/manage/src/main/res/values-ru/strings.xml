@@ -83,4 +83,8 @@
     <string name="manage_startup_filter_boot">После загрузки</string>
     <string name="manage_startup_filter_locked">До разблокировки</string>
     <string name="manage_startup_filter_empty">В этой категории компонентов нет.</string>
+    <string name="manage_clean_again_confirm_title">Запустить настройку снова?</string>
+    <string name="manage_clean_again_confirm_body">Мастер подключится к телевизору и проверит его текущие настройки. Изменения не начнутся, пока вы не подтвердите действия на следующих экранах.</string>
+    <string name="manage_clean_again_confirm_yes">Продолжить</string>
+    <string name="manage_clean_again_confirm_no">Отмена</string>
 </resources>
