@@ -108,17 +108,22 @@ class HomeChooserTest {
         val ops = setupPlan.steps.map { it.op }
         val setHome = ops.indexOf(Op.SetHome(PlannerFixtures.launcher))
         val verifies = ops.withIndex().filter { it.value == Op.VerifyHome(PlannerFixtures.launcher) }.map { it.index }
+        val reboot = ops.indexOf(Op.Reboot)
+        val watchdog = ops.indexOfFirst { it is Op.ArmHomeWatchdog }
         val disableYandex = ops.indexOf(Op.Disable(yandex.pkg))
 
-        assertEquals(2, verifies.size, "HOME is checked before and after Yandex is disabled")
-        assertTrue(setHome < verifies[0] && verifies[0] < disableYandex && disableYandex < verifies[1], ops.toString())
-        assertEquals(verifies[1], setupPlan.sections.single().to, "the guarded check includes the post-disable HOME verification")
+        assertEquals(3, verifies.size, "HOME is checked before reboot, after reboot, and after Yandex is disabled")
+        assertTrue(setHome < verifies[0] && verifies[0] < reboot && reboot < watchdog &&
+            watchdog < verifies[1] && verifies[1] < disableYandex && disableYandex < verifies[2], ops.toString())
+        assertEquals(watchdog, setupPlan.sections.single().from, "the guarded section starts after reboot")
+        assertEquals(verifies[2], setupPlan.sections.single().to, "the guarded check includes the post-disable HOME verification")
         assertTrue(Op.Enable(yandex.pkg) in setupPlan.sections.single().rollback, "rollback re-enables Yandex before restoring its HOME")
 
         val otherProfile = leran.copy(id = "another-tv")
         val noWizard = s.copy(packages = s.packages - PlannerFixtures.wizard).let { it.copy(contentHash = SnapshotCodec.hash(it)) }
         val other = plan(PlannerFixtures.setup(profile = otherProfile), snapshot = noWizard)
         val otherOps = other.steps.map { it.op }
+        assertTrue(Op.Reboot !in otherOps, "the automatic reboot check is limited to the exact LERAN profile")
         assertTrue(otherOps.indexOf(Op.Disable(yandex.pkg)) < otherOps.indexOf(Op.SetHome(PlannerFixtures.launcher)),
             "the delayed disable is limited to the exact LERAN profile")
     }
