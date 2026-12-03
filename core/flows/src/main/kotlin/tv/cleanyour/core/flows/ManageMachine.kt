@@ -17,6 +17,8 @@ import tv.cleanyour.core.model.ShellLine
 import tv.cleanyour.core.session.ExecSpec
 import tv.cleanyour.core.model.HomeResolution
 import tv.cleanyour.core.planner.HomeHelper
+import tv.cleanyour.core.planner.HomeSwitchRisk
+import tv.cleanyour.core.ops.HomePlaceholder
 import tv.cleanyour.core.planner.PutBackAdvice
 import tv.cleanyour.core.session.SessionHold
 import tv.cleanyour.core.spec.DockLayers
@@ -64,7 +66,7 @@ data class TvCard(
 
 data class InstalledAppRow(val packageName: String, val label: String?, val system: Boolean, val enabled: String, val versionCode: Long)
 
-data class HomeDiagnostic(val resolution: HomeResolution, val packageStates: Map<String, String>, val capturedAtMs: Long)
+data class HomeDiagnostic(val resolution: HomeResolution, val packageStates: Map<String, String>, val capturedAtMs: Long, val setupDetails: String = "")
 
 data class ManageState(
     val cards: List<TvCard> = emptyList(),
@@ -402,6 +404,8 @@ class ManageMachine(
                     appendLine("Состояние системных лаунчеров и восстановления:")
                     diagnostic.packageStates.forEach { (pkg, status) -> appendLine("$pkg · $status") }
                     appendLine()
+                    appendLine(diagnostic.setupDetails)
+                    appendLine()
                     appendLine("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(diagnostic.capturedAtMs))}")
                     appendLine("Только чтение — настройки и приложения не менялись.")
                 }
@@ -453,6 +457,34 @@ class ManageMachine(
         try {
             val resolution = d.prober.homeNow(session)
             val snapshot = d.snapshots.latest(id)
+            val tv = d.tv(id)
+            val profile = tv?.let { d.profileOf(it) }
+            val exactLeranFacts = tv?.facts?.let { facts ->
+                facts.brand.equals("LERAN", true) &&
+                    facts.manufacturer.equals("LERAN", true) &&
+                    facts.model == "32SN4500" &&
+                    facts.device == "32SN4500.PT320AT02-5" &&
+                    facts.sdk == 30 &&
+                    facts.fingerprint.startsWith("LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/")
+            } == true
+            val exactLeranProfile = profile?.id == "leran-32sn4500" && profile.isCandidate
+            val placeholderHome = resolution.resolved?.let(HomePlaceholder::isPlaceholder) == true
+            val yandexClaimant = resolution.claimants.any { it.component.pkg.value == "com.yandex.tv.home" }
+            val noHomeWizard = snapshot?.let { HomeSwitchRisk.homeWizards(profile, it).isEmpty() } == true
+            val leranTrial = tv != null && snapshot != null &&
+                HomeSwitchRisk.isLeran32Sn4500HomeTrial(tv.facts, profile, snapshot)
+            val setupDetails = buildString {
+                appendLine("Проверка профиля настройки")
+                appendLine("Профиль в записи ТВ: ${tv?.profileId ?: "не сохранён"}")
+                appendLine("Профиль после проверки: ${profile?.id ?: "не определён"}")
+                appendLine("Точный профиль-кандидат LERAN: ${if (exactLeranProfile) "ДА" else "НЕТ"}")
+                appendLine("Совпадение модели и прошивки: ${if (exactLeranFacts) "ДА" else "НЕТ"}")
+                appendLine("HOME является системной заглушкой: ${if (placeholderHome) "ДА" else "НЕТ"}")
+                appendLine("Яндекс найден среди HOME-претендентов: ${if (yandexClaimant) "ДА" else "НЕТ"}")
+                appendLine("Активных мастеров настройки среди HOME-претендентов нет: ${if (noHomeWizard) "ДА" else "НЕТ"}")
+                appendLine("Исключение LERAN для переключения HOME: ${if (leranTrial) "ПРОЙДЕНО" else "НЕ ПРОЙДЕНО"}")
+                appendLine("Диагностика только читает данные; телевизор не изменялся.")
+            }
             val watched = listOf(
                 "com.yandex.tv.home",
                 "com.android.tv.settings",
@@ -464,7 +496,7 @@ class ManageMachine(
             val states = watched.associateWith { pkg ->
                 snapshot?.packages?.entries?.firstOrNull { it.key.value == pkg }?.value?.enabled?.name ?: "NOT_IN_LAST_INVENTORY"
             }
-            send(HomeDiagnosticsLoaded(id, HomeDiagnostic(resolution, states, d.clock.nowMs())))
+            send(HomeDiagnosticsLoaded(id, HomeDiagnostic(resolution, states, d.clock.nowMs(), setupDetails)))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
