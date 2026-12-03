@@ -1,5 +1,9 @@
 # RFCs
 
+## RFC-CACHE-TRIM-1: guarded Android cache trimming
+
+Proposed, not implemented. See [docs/RFC-CACHE-TRIM-1.md](docs/RFC-CACHE-TRIM-1.md). The proposal uses Android Package Manager cache trimming only, with before/after `/data` free-space probes, strict capability and failure handling, opt-in rollout, and explicit non-reversibility in Undo. It requires Fable sign-off before changing the frozen `:core:model` operation interface. No APK behavior changes in this documentation commit.
+
 ## RFC-UP037-1: the config differential test keeps launcher 2.5's reader
 
 (History: the app now bundles launcher 3.0 at b06ab21; see RFC-UP300-1.)
