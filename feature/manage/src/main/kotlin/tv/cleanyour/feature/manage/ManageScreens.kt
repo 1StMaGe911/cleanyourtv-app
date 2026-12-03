@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -776,6 +777,7 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
         if (state.homeDiagnosticsLoading) LiveLine("Читаем сведения о HOME и системных лаунчерах…")
         if (state.homeDiagnosticsError) Banner("Не удалось получить данные о домашнем экране. Проверь подключение к телевизору.", BannerTone.WARNING, Modifier.padding(top = 8.dp))
         state.homeDiagnostics?.let { d ->
+            val locale = LocalLocale.current.platformLocale
             val resolved = d.resolution.resolved?.let { "${it.pkg.value}/${it.cls}" } ?: "Не определён"
             ListGroup(Modifier.padding(top = 4.dp)) {
                 ListRow("Назначенный домашний экран", value = resolved)
@@ -789,7 +791,7 @@ fun DiagnosticsScreen(state: ManageState, onIntent: (ManageIntent) -> Unit, onBa
                 .ifBlank { "Список претендентов пуст." }, Modifier.padding(top = 4.dp))
             SectionLabel("Состояние системных лаунчеров")
             Body(d.packageStates.entries.joinToString("\n") { (pkg, status) -> "$pkg · $status" }.ifBlank { "Нет данных" }, Modifier.padding(top = 4.dp))
-            Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(d.capturedAtMs))}. Настройки и приложения не менялись.", Modifier.padding(top = 8.dp))
+            Body("Снято: ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", locale).format(java.util.Date(d.capturedAtMs))}. Настройки и приложения не менялись.", Modifier.padding(top = 8.dp))
             SecondaryButton("Скопировать диагностику настройки", { onIntent(ManageIntent.CopyHomeDiagnostics) }, Modifier.padding(top = 8.dp))
         }
         SecondaryButton("Проверить домашний экран", { onIntent(ManageIntent.CheckHomeDiagnostics) }, Modifier.padding(top = 8.dp), enabled = !state.homeDiagnosticsLoading && !state.offline)
