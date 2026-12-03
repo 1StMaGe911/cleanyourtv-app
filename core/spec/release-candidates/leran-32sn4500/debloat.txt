@@ -1,0 +1,11 @@
+# DRAFT, NOT TESTED. LERAN 32SN4500, Android 11 (API 30).
+# Device: 32SN4500.PT320AT02-5
+# Fingerprint: LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/RP1A.200720.011/4324037039:user/dev-keys
+# Stock Home: com.yandex.tv.home/.HomeActivity
+# Candidate only: this profile is not a tested production cleanup list.
+# Yandex TV, CVTE and MediaTek platform services are deliberately kept out.
+# The only listed app is an optional game and requires the owner's explicit selection.
+# FilePulse and Factory Menu are protected; VK, ivi and RUTUBE are not cleanup suggestions.
+
+# Optional preinstalled game (owner choice)
+es.tvgam.two048maniac.ykz
