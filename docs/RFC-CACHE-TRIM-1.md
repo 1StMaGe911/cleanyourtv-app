@@ -53,3 +53,10 @@ The implementation must use fixed command templates with golden tests, strict pa
 - The UI labels the action as cache trimming, shows before/after free space only when both readings are valid, and states that Undo cannot restore trimmed cache bytes.
 - Automated tests cover the safety boundaries and all failure paths above.
 - A release note explicitly says that cache files may be regenerated and that Undo does not restore the exact cache contents.
+
+
+## Existing ADB probe and timeout constraints checked
+
+The existing free-space probe is exactly `df -k /data` (`:core:probe/.../ProbeScripts.FREE_DATA`). Its parser accepts only a `/data` row whose header declares 1K blocks and whose available-block count is numeric; unsupported formats fail closed. The reported value is available `/data` space in MiB, not a generic device-wide storage estimate. The before/after comparison must use this same probe and parser.
+
+The frozen `ExecSpec` defaults are a 30-second total timeout and a 10-second idle timeout. AOSP's trim command waits for Package Manager's storage observer and may be quiet while it works, so using defaults could terminate a legitimate trim early. Implementation must choose and test explicit total and idle limits (a 120-second / 120-second pair is a candidate for device testing, not yet an approved production value). If the ADB call times out, the trim may already have run: report the outcome as unknown, do not retry the trim automatically, and do not issue any fallback deletion. A separate post-probe may be attempted only after the session is healthy and must not imply that the command completed successfully.
