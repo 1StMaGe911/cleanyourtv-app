@@ -1080,7 +1080,7 @@ class SetupMachine(
                     val exactProfile: Profile? = (res as? ProfileResolution.Exact)?.profile
                     val currentFacts: DeviceFacts? = deviceFacts
                     val exactCandidate = exactProfile != null && currentFacts != null &&
-                        isLeran32SN4500Candidate(currentFacts, exactProfile)
+                        isLeran32Sn4500Candidate(currentFacts, exactProfile)
                     // Only auto-apply the exact approved candidate when the normal planner confirms
                     // the HOME switch is safe. Otherwise keep the normal review/safety UI.
                     if (possible && exactCandidate) scope.launch {
