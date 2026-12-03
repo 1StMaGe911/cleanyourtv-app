@@ -216,7 +216,7 @@ object HomeSwitchRisk {
     // neverDisable list protects Yandex Home, so DefaultPlanner keeps it installed AND enabled;
     // this exception only permits setting Clean Your TV as preferred HOME after the launcher
     // has passed its start check and the planner has armed its normal rollback watchdog.
-    internal fun isLeran32Sn4500HomeTrial(facts: DeviceFacts, profile: Profile?, snapshot: Snapshot): Boolean {
+    fun isLeran32Sn4500HomeTrial(facts: DeviceFacts, profile: Profile?, snapshot: Snapshot): Boolean {
         val stock = PackageName("com.yandex.tv.home")
         val home = snapshot.home.resolved ?: return false
         return profile?.id == "leran-32sn4500" && profile.isCandidate &&
