@@ -789,17 +789,6 @@ class SetupMachine(
         }
     }
 
-    // The automatic path is deliberately narrower than the candidate profile match: exact
-    // model, device, maker, Android version and firmware family must all match.
-    private fun isLeran32Sn4500Candidate(facts: DeviceFacts, profile: Profile): Boolean =
-        profile.id == "leran-32sn4500" && profile.isCandidate &&
-            facts.brand.equals("LERAN", true) &&
-            facts.manufacturer.equals("LERAN", true) &&
-            facts.model == "32SN4500" &&
-            facts.device == "32SN4500.PT320AT02-5" &&
-            facts.sdk == 30 &&
-            facts.fingerprint.startsWith("LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/")
-
     // Test build: the answer on the candidate card. It is kept (CandidateChoices) before the TV is
     // resolved again, so the plan, the engine's live check, Manage and the TV report all use the
     // same list; then the plan is made as usual, through every safety rule.
@@ -821,7 +810,6 @@ class SetupMachine(
             replan(record)
         }
         ok.exceptionOrNull()?.let { e ->
-            autoRunLeranSetup = false
             deps.log.line("setup: probe failed ${LogCodes.withDetail(e)}")
             val case = if (e is AdbException) StopCase.CONNECTION_LOST else StopCase.PROBE_FAILED
             send(Ev.Stop(s.tvId, card(case, null, args = mapOf("done" to 0, "total" to 0))))
@@ -1071,7 +1059,6 @@ class SetupMachine(
             // changed, but there is no plan we can run safely. Before, it was the PROBE_FAILED card,
             // which said the TV had stopped answering.
             is PlanResult.Refused -> {
-                autoRunLeranSetup = false
                 deps.log.line("setup: plan refused")
                 for (reason in r.reasons.distinct().take(REASONS_LOGGED)) deps.log.line("setup: refused because ${LogCodes.reason(reason, snap, deps.facts)}")
                 send(Ev.Stop(record.id, card(StopCase.PLAN_REFUSED, null)))
