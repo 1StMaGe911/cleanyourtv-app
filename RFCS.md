@@ -2,7 +2,7 @@
 
 ## RFC-CACHE-TRIM-1: guarded Android cache trimming
 
-Proposed, not implemented. See [docs/RFC-CACHE-TRIM-1.md](docs/RFC-CACHE-TRIM-1.md). The proposal uses Android Package Manager cache trimming only, with before/after `/data` free-space probes, strict capability and failure handling, opt-in rollout, and explicit non-reversibility in Undo. It requires Fable sign-off before changing the frozen `:core:model` operation interface. No APK behavior changes in this documentation commit.
+Proposed, not implemented. See [docs/RFC-CACHE-TRIM-1.md](docs/RFC-CACHE-TRIM-1.md). AOSP Android 11 and 14 source confirms `pm trim-caches` takes a desired free-space threshold and calls Package Manager storage trimming; OEM device behavior and `/data` volume correspondence still require testing. The proposal uses before/after probes, strict failure handling, opt-in rollout, and explicit non-reversibility in Undo. It requires Fable sign-off before changing the frozen `:core:model` operation interface. No APK behavior changes in this documentation update.
 
 ## RFC-UP037-1: the config differential test keeps launcher 2.5's reader
 
