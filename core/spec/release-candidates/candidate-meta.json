@@ -23,7 +23,6 @@
       "setupWraith": null,
       "quirks": [],
       "neverDisable": [
-        "com.yandex.tv.home",
         "com.yandex.tv.settings",
         "com.yandex.tv.services",
         "com.yandex.tv.services.platform",
