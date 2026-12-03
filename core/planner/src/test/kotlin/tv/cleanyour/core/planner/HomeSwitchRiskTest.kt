@@ -782,6 +782,16 @@ class HomeSwitchRiskTest {
 
         assertTrue(HomeSwitchRisk.isLeran32Sn4500HomeTrial(f, candidate, leranSnapshot))
         assertNull(HomeSwitchRisk.of(f, candidate, leranSnapshot, WizardWifi.UNKNOWN))
+
+        // Installing the launcher can leave Android's ResolverActivity as the current HOME
+        // answer until a preferred HOME is set. The exact LERAN trial may proceed only because
+        // Yandex remains an enabled, known claimant and the resolver is a system placeholder.
+        val resolver = Component(PackageName("android"), "com.android.internal.app.ResolverActivity")
+        val resolverSnapshot = leranSnapshot.copy(
+            home = HomeResolution(resolver, leranSnapshot.home.claimants)
+        ).let { it.copy(contentHash = SnapshotCodec.hash(it)) }
+        assertTrue(HomeSwitchRisk.isLeran32Sn4500HomeTrial(f, candidate, resolverSnapshot))
+        assertNull(HomeSwitchRisk.of(f, candidate, resolverSnapshot, WizardWifi.UNKNOWN))
         assertTrue(!HomeSwitchRisk.isLeran32Sn4500HomeTrial(
             f.copy(model = "32SN4501"), candidate, leranSnapshot.copy(facts = f.copy(model = "32SN4501"))
         ), "the exception must not match another model")

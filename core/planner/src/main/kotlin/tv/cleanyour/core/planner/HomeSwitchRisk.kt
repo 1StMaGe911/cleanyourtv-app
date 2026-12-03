@@ -227,7 +227,11 @@ object HomeSwitchRisk {
             facts.sdk == 30 &&
             facts.fingerprint.startsWith("LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/") &&
             profile.stockLaunchers.any { it.pkg == stock } &&
-            home.pkg == stock &&
+            // The first setup run can leave Android's system HOME chooser selected after the
+            // bundled launcher is installed. On this exact, owner-approved LERAN firmware the
+            // chooser is only a placeholder: the enabled Yandex HOME must still be a claimant and
+            // StockHome must still identify it below. Do not generalise this to other devices.
+            (home.pkg == stock || (home.pkg.value == "android" && HomePlaceholder.isPlaceholder(home))) &&
             snapshot.home.claimants.any { it.component.pkg == stock } &&
             StockHome.of(snapshot, profile.stockLaunchers) != null &&
             !StockHome.unknownAboveOurs(snapshot, profile.stockLaunchers) &&
