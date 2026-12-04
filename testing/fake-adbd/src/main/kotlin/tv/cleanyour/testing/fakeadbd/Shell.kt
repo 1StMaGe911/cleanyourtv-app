@@ -163,6 +163,7 @@ class FakeShell(private val tv: FakeTv, private val faults: Faults) {
             "rm" -> rm(argv.drop(1))
             "ls" -> ls(argv.drop(1))
             "sleep" -> { delay((argv.getOrNull(1)?.toDoubleOrNull() ?: 0.0).times(1000).toLong()); ExecOutcome("") }
+            "svc" -> if (argv.drop(1) == listOf("power", "reboot")) { tv.rebootCount++; ExecOutcome("", effect = Effect.Reboot) } else ExecOutcome("", 127, "svc: unsupported command\\n")
             "reboot" -> { tv.rebootCount++; ExecOutcome("", effect = Effect.Reboot) }
             "sh" -> sh(argv.drop(1))
             "pkill", "pgrep" -> ExecOutcome("", 1)
