@@ -306,6 +306,7 @@
       "quirks": [],
       "neverDisable": [
         "com.yandex.tv.settings",
+        "com.yandex.tv.home",
         "com.yandex.tv.services",
         "com.yandex.tv.services.platform",
         "com.yandex.tv.services.privileged",
@@ -337,7 +338,7 @@
       ],
       "suggestedDock": [],
       "tested": {
-        "by": "Drafted from owner-provided full LERAN 32SN4500 inventory; not reboot-tested",
+        "by": "candidate, owner-provided full LERAN 32SN4500 inventory; not reboot-tested",
         "firmware": "4324037039",
         "daysLivedWith": null,
         "rebootTested": false,
