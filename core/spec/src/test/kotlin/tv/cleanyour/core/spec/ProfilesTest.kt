@@ -243,7 +243,8 @@ class ProfilesTest {
     // TCL China keep their own home screen anyway.
     @Test fun noProfileKeepsItsOwnStockLauncherByAccident() {
         for (pr in BundledProfileSource.bundled.profiles) {
-            if (pr.isCandidate && pr.stockLaunchers.any { it.pkg in pr.neverDisable }) continue\n            if (pr.platform == Platform.FIRE_OS || pr.platform == Platform.TCL_CN || Quirk.STOCK_LAUNCHER_KEEP_ENABLED in pr.quirks) continue
+            if (pr.isCandidate && pr.stockLaunchers.any { it.pkg in pr.neverDisable }) continue
+            if (pr.platform == Platform.FIRE_OS || pr.platform == Platform.TCL_CN || Quirk.STOCK_LAUNCHER_KEEP_ENABLED in pr.quirks) continue
             assertEquals(emptySet(), pr.stockLaunchers.map { it.pkg }.toSet() intersect pr.neverDisable, pr.id)
         }
         assertTrue(p("com.google.android.tvlauncher") !in profile("philips-55oled707").neverDisable)
