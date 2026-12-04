@@ -267,7 +267,7 @@ class TvReportTest {
         val log = "Clean Your TV 0.3.2, Android 36\n1792745323148 I setup: run paused STEP_FAILED at step 72"
         val text = TvReport.problem(about, input(), log)
         assertTrue(text.startsWith("Clean Your TV: problem report\nApp: 0.3.2 (full)\nPhone: Samsung SM-S921B, Android 16\n"), text)
-        assertTrue("Model: 55A6H" in text && "Profile: brand set Hisense" in text && "Apps: 4 system, 2 other" in text)
+        assertTrue("Model: 55A6H" in text && "Home compatibility profile: brand set Hisense" in text && "Apps: 4 system, 2 other" in text)
         // Issue #375: what this app switched off is named (the TV's own apps); no other package is.
         assertTrue("Apps: 4 system, 2 other\n\nSwitched off by this app (1):\n${storeDemo.value}\n\nDiagnostics log" in text, text)
         assertFalse("com.hisense.smartvision" in text || "org.videolan.vlc" in text)
