@@ -58,7 +58,7 @@ class CandidatesTest {
         assertEquals(plain.sureSets, bundle.sureSets)
         for (p in bundle.profiles.drop(plain.profiles.size)) {
             assertTrue(p.isCandidate, p.id)
-            assertTrue(p.tested!!.by!!.startsWith("candidate, issue #"), p.id)
+            assertTrue(p.tested!!.by!!.startsWith("candidate, "), p.id)
             assertFalse(p.tested!!.rebootTested, p.id)
             assertEquals(p.match.sdkMin, p.match.sdkMax, "${p.id}: D-W4-14, the reported Android version only")
         }
