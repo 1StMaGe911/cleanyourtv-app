@@ -1,13 +1,14 @@
 # DRAFT. LERAN 32SN4500, Android 11 (API 30); limited device evidence only.
 # Device: 32SN4500.PT320AT02-5
 # Fingerprint: LERAN/32SN4500.PT320AT02-5/32SN4500.PT320AT02-5:11/RP1A.200720.011/4324037039:user/dev-keys
-# Limited restart check (Clean Your TV 0.9.151 full, test build): 4 restarts held, 0 failed,
+# Limited restart check (Clean Your TV 0.9.151 full, test build): 5 restarts held, 0 failed,
 # counted 2026-12-03 through 2026-12-04; checked boot_id and Home only.
 # Home switch was planned but not executed. No cleanup run or cleanup-list validation is recorded.
 # Candidate only: this is not a tested production cleanup list.
 # Stock Home: com.yandex.tv.home/.HomeActivity
 # Yandex TV, CVTE and MediaTek platform services are deliberately kept out.
 # The Yandex advertising ID is now classified separately as an ads component.
+# Seven user-installed apps from the report are excluded entirely; never touch them.
 # The optional game still requires the owner's explicit selection.
 # FilePulse and Factory Menu are protected; VK, ivi and RUTUBE are not cleanup suggestions.
 
