@@ -56,7 +56,7 @@
       ],
       "suggestedDock": [],
       "tested": {
-        "by": "candidate, owner-provided full LERAN 32SN4500 inventory; not reboot-tested",
+        "by": "candidate, 98 system apps inventoried; 7 user apps excluded; 5 restart checks held; cleanup not tested",
         "firmware": "4324037039",
         "daysLivedWith": null,
         "rebootTested": false,
