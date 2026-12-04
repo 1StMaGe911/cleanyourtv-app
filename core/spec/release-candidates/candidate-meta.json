@@ -67,6 +67,10 @@
           "category": "preloads",
           "ask": true
         },
+        "Yandex diagnostics and telemetry": {
+          "category": "tracking",
+          "ask": false
+        },
         "Yandex advertising identifier": {
           "category": "ads",
           "ask": false
@@ -76,6 +80,10 @@
         "es.tvgam.two048maniac.ykz": {
           "category": "preloads",
           "ask": true
+        },
+        "com.yandex.tv.bugreportsender": {
+          "category": "tracking",
+          "ask": false
         },
         "com.yandex.android.advid": {
           "category": "ads",
