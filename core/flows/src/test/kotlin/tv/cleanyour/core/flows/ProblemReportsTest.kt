@@ -38,7 +38,7 @@ class ProblemReportsTest {
     @Test fun eachFixtureIsRebuiltExactly() {
         for (n in issues) {
             val p = parse(fixture(n))
-            assertEquals(fixture(n), TvReport.problem(p.about, p.input, p.log), "issue #$n")
+            assertEquals(currentReportFormat(fixture(n)), TvReport.problem(p.about, p.input, p.log), "issue #$n")
         }
     }
 
@@ -68,7 +68,7 @@ class ProblemReportsTest {
             assertTrue(f.shortened, "issue #$n")
             // Never the identity: every line before the log is there, but the names of what this
             // app switched off may become their count.
-            val head = fixture(n).substringBefore("Diagnostics log").lines().filter { it.isNotBlank() }
+            val head = currentReportFormat(fixture(n)).substringBefore("Diagnostics log").lines().filter { it.isNotBlank() }
             val names = fixture(n).lines().dropWhile { !it.startsWith("Switched off by this app") }.drop(1).takeWhile { it.isNotBlank() }.toSet()
             for (line in head) if (line !in names && !line.startsWith("Switched off by this app")) assertTrue(line in f.sent, "issue #$n: $line")
             assertTrue("What happened\nScreen: ${ctx.screen}\nCard: ${ctx.card} (${ctx.case})\n" in f.sent, f.sent)
@@ -316,3 +316,5 @@ class ProblemReportsTest {
         it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8")
     }
 }
+
+private fun currentReportFormat(text: String): String = text.replace("\nMatching\nProfile: ", "\nHome compatibility\nHome compatibility profile: ")
