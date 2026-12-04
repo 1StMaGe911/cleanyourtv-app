@@ -360,7 +360,7 @@ fun AppRoot(graph: AppGraph, start: Dest, onExit: () -> Unit) {
                     val state by m.state.collectAsStateWithLifecycle()
                     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
                         if (uri != null) scope.launch {
-                            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri) }?.use { out -> m.writeBundle(out) }
+                            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { out -> m.writeBundle(out) } }
                         }
                     }
                     LaunchedEffect(m) { m.effects.collect { onManageEffect(it, onDocument = { name -> create.launch(name) }) } }
