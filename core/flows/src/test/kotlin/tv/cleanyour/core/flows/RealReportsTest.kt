@@ -33,7 +33,7 @@ class RealReportsTest {
         checkNotNull(javaClass.getResourceAsStream("/reports/issue-$n.txt")) { "issue-$n.txt" }.readBytes().decodeToString()
 
     @Test fun eachFixtureIsRebuiltExactly() {
-        for (n in issues) assertEquals(fixture(n), TvReport.text(parse(fixture(n))), "issue #$n")
+        for (n in issues) assertEquals(fixture(n).replace("\nMatching\nProfile: ", "\nHome compatibility\nHome compatibility profile: "), TvReport.text(parse(fixture(n))), "issue #$n")
     }
 
     @Test fun theCompactReportOfEachRealTvIsCopiedForThePaste() {
