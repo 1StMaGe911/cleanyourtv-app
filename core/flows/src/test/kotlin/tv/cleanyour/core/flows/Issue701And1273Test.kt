@@ -119,7 +119,7 @@ class Issue701And1273Test {
             val input = assertNotNull(ProblemReports.input(deps, tv.id))
             assertTrue(input.homeEarlier, name)
             val text = TvReport.compact(input)
-            assertTrue("Profile: $profile\nHome switch: blocked WIZARD_STAYS_ON (from an earlier Setup)\n" in text, text)
+            assertTrue("Home compatibility profile: $profile\nHome switch: blocked WIZARD_STAYS_ON (from an earlier Setup)\n" in text, text)
             val n = assertNotNull(HomeScreenMachine(deps, backgroundScope, tv.id).also { settle() }.state.value.notOnTv, name)
             assertTrue(n.earlier && n.setupAgain, "$n")
             assertFalse(n.helpAddTv || n.unlisted, "$n")
