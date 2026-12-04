@@ -123,7 +123,7 @@ class CandidateListsTest {
         assertEquals("exact xiaomi-mitv-axso0", LogCodes.profile(ProfileResolution.Exact(miProfile)))
         val input = TvReportInput(AppAbout("0.3.5-test1", "full", "Phone", "Android 16"), Samples.snapshot(), ProfileResolution.Exact(candidate), null)
         val report = TvReport.text(input)
-        assertTrue("Matching\nProfile: candidate xiaomi-mitv4i-magnolia\n" in report, report)
+        assertTrue("Home compatibility\nHome compatibility profile: candidate xiaomi-mitv4i-magnolia\n" in report, report)
         assertEquals("#111", CandidateOffer.of(candidate).issue)
     }
 }
