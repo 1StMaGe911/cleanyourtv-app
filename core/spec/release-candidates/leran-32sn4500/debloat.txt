@@ -11,6 +11,9 @@
 # The optional game still requires the owner's explicit selection.
 # FilePulse and Factory Menu are protected; VK, ivi and RUTUBE are not cleanup suggestions.
 
+# Yandex diagnostics and telemetry
+com.yandex.tv.bugreportsender # Yandex bug-report sender
+
 # Yandex advertising identifier
 com.yandex.android.advid
 
