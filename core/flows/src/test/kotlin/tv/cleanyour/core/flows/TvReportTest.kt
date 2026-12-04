@@ -81,8 +81,8 @@ class TvReportTest {
         Home screen it came with: Google TV
         Read from the TV: 2025-10-09, before any change
 
-        Matching
-        Profile: brand set Hisense
+        Home compatibility
+        Home compatibility profile: brand set Hisense
         Home switch: blocked WIZARD_STAYS_ON
 
         Home screen
