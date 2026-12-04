@@ -66,7 +66,13 @@ class CandidatesTest {
         assertEquals(bundle, ProfileBundleJson.decode(ProfileBundleJson.encode(bundle)))
         assertTrue("\"candidate\": true" in ProfileBundleJson.encode(bundle))
         // The shipped file of a build with the flag is this bundle.
-        if (BundledProfileSource.bundled.profiles.any { it.isCandidate }) assertEquals(bundle, BundledProfileSource.bundled)
+        val bundledCandidateIds = BundledProfileSource.bundled.profiles.filter { it.isCandidate }.map { it.id }
+        if (bundledCandidateIds == ids) {
+            assertEquals(bundle, BundledProfileSource.bundled)
+        } else {
+            // Release builds bundle only owner-approved candidates; test builds bundle all six drafts.
+            assertEquals(listOf("leran-32sn4500"), bundledCandidateIds)
+        }
     }
 
     @Test fun theConverterRefusesABadCandidate() {
