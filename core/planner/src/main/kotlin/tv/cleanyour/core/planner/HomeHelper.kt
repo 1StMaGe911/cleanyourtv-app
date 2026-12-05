@@ -10,7 +10,7 @@ import tv.cleanyour.core.ops.HelperLines
 import tv.cleanyour.core.spec.HomeHelperKeys
 import tv.cleanyour.core.spec.KnownLaunchers
 
-// RFC-HELPER-1 (test build only, -Pcyt.homeHelper=true): the Home button helper. The TV keeps its own
+// RFC-HELPER-1 (profile-gated production feature): the Home button helper. The TV keeps its own
 // home screen (and its setup wizard, so casting and the Wi-Fi it saved are never touched); the
 // launcher's HomeKeyService, with stock_home_redirect naming that home screen and key_filter false,
 // opens the new home screen whenever the TV's own comes to the front. It watches which app is in
@@ -38,7 +38,7 @@ object HomeHelper {
     val SERVICE: Component = HelperLines.SERVICE
 
     enum class Refusal(val rule: String, val reason: String) {
-        NOT_THIS_BUILD("S0", "the Home button helper is only in the test build"),
+        NOT_THIS_BUILD("S0", "the Home button helper is not included in this build"),
         TV_REFUSES("S1", "this TV only allows its own home screen"),
         OLD_ANDROID("S1", "the new home screen needs Android 8 or newer"),
         NO_INSTALLS("S1", "this TV refuses app installs"),
