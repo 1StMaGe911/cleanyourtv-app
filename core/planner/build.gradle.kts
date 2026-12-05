@@ -20,7 +20,7 @@ val wizardStaysAnyBrand = providers.gradleProperty("cyt.wizardStaysAnyBrand").ma
 val homeHelper = providers.gradleProperty("cyt.homeHelper").map { it.toBoolean() }.getOrElse(false)
 val generatedTestBuild = layout.buildDirectory.dir("generated/testBuild")
 val testBuildSwitches by tasks.registering {
-    description = "Writes the test build's planner switches (cyt.wizardStaysAnyBrand, cyt.homeHelper) as bundled data"
+    description = "Writes the planner switches (cyt.wizardStaysAnyBrand, cyt.homeHelper) as bundled data"
     val on = wizardStaysAnyBrand
     val helper = homeHelper
     val out = generatedTestBuild
