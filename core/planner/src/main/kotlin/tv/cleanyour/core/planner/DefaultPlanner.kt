@@ -46,6 +46,7 @@ import tv.cleanyour.core.store.Clock
 import tv.cleanyour.core.store.IdGen
 
 private const val LERAN_YANDEX_PROFILE_ID = "leran-32sn4500"
+private const val HAIER_MATRIXTV_EE_HOME_HELPER_PROFILE_ID = "aqua-matrixtv-ee-50"
 private val YANDEX_HOME_PACKAGE = PackageName("com.yandex.tv.home")
 
 // The planner (PRODUCT-SPEC 5.8): pure, one plan per request, every op rendered through the one
@@ -641,6 +642,10 @@ class DefaultPlanner(
         // Step R takes our entry out again (and accessibility back off when it went on here). No
         // SetHome and no switch-off: HOME stays the TV's own, so no HOME watchdog is needed.
         fun helper(artifact: LauncherArtifact, profile: Profile?, stockLaunchers: List<Component>, launcherInstalledByPlan: Boolean, config: BlobRef?) {
+            if (profile?.id != HAIER_MATRIXTV_EE_HOME_HELPER_PROFILE_ID) {
+                refuse("the Home button helper is currently supported only by the Haier MatrixTV EE Android 14 profile")
+                return
+            }
             HomeHelper.refusal(snapshot, stockLaunchers, refusesOtherHomes(profile), homeHelper)?.let { refuse(it.reason); return }
             val current = state(launcher.pkg)
             if (!launcherInstalledByPlan && !(current != null && current.signer == artifact.signer)) { refuse("the new home screen is not installed and the plan does not install it"); return }
