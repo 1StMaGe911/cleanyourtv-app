@@ -74,8 +74,8 @@ private val YANDEX_HOME_PACKAGE = PackageName("com.yandex.tv.home")
 // protected ("We keep these", with REASON_UPDATES), SwitchOff refuses it, and Setup and Leftovers
 // skip one an earlier full build had switched off. Off (the default), updates stay a choice (D22).
 //
-// `homeHelper` (RFC-HELPER-1): whether this build plans the Home button helper at all; the test
-// build's bundled switch (HomeHelper.BUILD_ON, -Pcyt.homeHelper=true) by default, false in a release.
+// `homeHelper` (RFC-HELPER-1): whether this build includes the profile-gated Home button helper.
+// Production builds enable it through the bundled switch only for supported device profiles.
 class DefaultPlanner(
     private val clock: Clock,
     private val idGen: IdGen,
