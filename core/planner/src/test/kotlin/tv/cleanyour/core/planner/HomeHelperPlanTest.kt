@@ -43,7 +43,10 @@ class HomeHelperPlanTest {
 
     private fun planner(build: Boolean = true) = DefaultPlanner(clock, FakeIdGen(), ShellRenderer(), OverlayTransport(), "0.4.8", homeHelper = build)
     private fun helperChoices() = choices(takeover = false).copy(homeHelper = true)
-    private fun helperSetup(cfg: BlobRef? = config, choices: Choices = helperChoices(), profile: tv.cleanyour.core.model.Profile? = PlannerFixtures.profile()) =
+    private fun helperSetup(cfg: BlobRef? = config, choices: Choices = helperChoices(), profile: tv.cleanyour.core.model.Profile? = PlannerFixtures.profile().copy(
+        id = "aqua-matrixtv-ee-50",
+        match = tv.cleanyour.core.model.ProfileMatch(emptyList(), listOf("omonia"), "Haier", 34, 34, null),
+    )) =
         PlanRequest.Setup(profile?.let { ProfileResolution.Exact(it) } ?: ProfileResolution.None(listOf(stock)), choices,
             PlannerFixtures.artifact(), tv.cleanyour.core.model.Level.SIMPLE, config = cfg)
     private fun Snapshot.acc(l: String?, on: String?): Snapshot = withSettings(settings + mapOf(list to l, acc to on))
@@ -92,6 +95,14 @@ class HomeHelperPlanTest {
         // The adds are typed and their priors are what the TV had.
         assertEquals(Prior(settingValue = null), p.steps.single { it.op is Op.AccessibilityAdd }.prior)
         assertTrue(p.summary.homeScreenPossible)
+    }
+
+    @Test fun anotherProfileCannotUseTheHaierHomeHelper() {
+        val reasons = refusedWith(planner().plan(helperSetup(profile = PlannerFixtures.profile()), snapshot(), facts, emptyList()))
+        assertEquals(
+            listOf("the Home button helper is currently supported only by the Haier MatrixTV EE Android 14 profile"),
+            reasons,
+        )
     }
 
     @Test fun aReleaseBuildNeverPlansIt() {
