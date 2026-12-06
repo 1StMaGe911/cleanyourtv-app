@@ -1134,7 +1134,15 @@ class DefaultEngine(
                     }
                     val enabled = PackageDump.enabledState(afterEnable)
                     if (enabled != EnabledState.ENABLED && enabled != EnabledState.DEFAULT) {
-                        last = enableResult
+                        last = when (enableResult) {
+                            is Outcome.Refused -> enableResult
+                            is Outcome.Failed -> enableResult
+                            is Outcome.Lost -> enableResult
+                            Outcome.Ok -> Outcome.Failed(
+                                AdbError.Transport.Protocol("stock launcher is still disabled or its state is unknown"),
+                                "stock launcher is still disabled or its state is unknown",
+                            )
+                        }
                         if (attempt < 2) { delay(1_500L); return@repeat }
                         return last
                     }
