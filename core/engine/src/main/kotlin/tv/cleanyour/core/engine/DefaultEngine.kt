@@ -1003,9 +1003,62 @@ class DefaultEngine(
                 run.undoing = true
                 flow(tvId).value = RunState.RollingBack(run.plan, run.at)
                 journal.append(JournalRecord.Rollback(run.plan.id, run.at))
-                for (i in run.done.toList().asReversed()) {   // a copy: undone steps leave `done` as the loop runs
+                // Restore package states before restoring HOME. In particular, a stock TV launcher
+                // may have been disabled by this plan; set-home-activity fails while that package is
+                // disabled. The inverse of Disable (Enable) must therefore run before inverse SetHome.
+                val undoOps = run.done.toList().asReversed().mapNotNull { i ->
                     val step = run.plan.steps[i]
-                    val inverse = renderer.inverse(step.op, step.prior ?: Prior()) ?: continue
+                    renderer.inverse(step.op, step.prior ?: Prior())?.let { Triple(i, it, step) }
+                }
+                val orderedUndoOps = undoOps.filter { it.second !is Op.SetHome } +
+                    undoOps.filter { it.second is Op.SetHome }
+
+                // Salute TV can reject set-home-activity while its stock launcher is still disabled.
+                // Do not rely only on the inverse list's ordering: explicitly inspect and restore each
+                // stock launcher that this run disabled, then give PackageManager time to publish HOME.
+                val restoredStockPackages = mutableSetOf<PackageName>()
+                for ((i, inverse, _) in orderedUndoOps) {
+                    val enable = inverse as? Op.Enable ?: continue
+                    if (run.stockLaunchers.none { it.pkg == enable.pkg }) continue
+                    val dump = try {
+                        read(run.session, renderer.render(Op.Read(ProbeKind.PACKAGE_DUMP, ReadArg.Pkg(enable.pkg))))
+                    } catch (e: AdbException) {
+                        if (e.error.isLost()) {
+                            pause(run, PauseReason.CONNECTION_LOST, e.error)
+                            return@guarded
+                        }
+                        pause(run, PauseReason.STEP_FAILED, e.error)
+                        return@guarded
+                    }
+                    val state = PackageDump.enabledState(dump)
+                    if (state == EnabledState.DISABLED || state == EnabledState.DISABLED_USER || state == null) {
+                        flow(tvId).value = RunState.RollingBack(run.plan, i)
+                        when (val restored = perform(run, i, enable, renderer.render(enable), null)) {
+                            Outcome.Ok -> {
+                                run.done -= i
+                                run.states[i] = NarrationState.UPCOMING
+                                restoredStockPackages += enable.pkg
+                                delay(1_500L)
+                            }
+                            is Outcome.Lost -> {
+                                pause(run, PauseReason.CONNECTION_LOST, restored.error)
+                                return@guarded
+                            }
+                            is Outcome.Refused -> {
+                                pause(run, PauseReason.STEP_FAILED, AdbError.NonZeroExit(restored.exit, restored.stderr.take(4096)))
+                                return@guarded
+                            }
+                            is Outcome.Failed -> {
+                                pause(run, PauseReason.STEP_FAILED, restored.error)
+                                return@guarded
+                            }
+                        }
+                    } else if (state == EnabledState.ENABLED || state == EnabledState.DEFAULT) {
+                        restoredStockPackages += enable.pkg
+                    }
+                }
+                for ((i, inverse, _) in orderedUndoOps) {
+                    if (inverse is Op.Enable && inverse.pkg in restoredStockPackages) continue
                     val rendered = try { renderer.render(inverse) } catch (e: RenderRefused) { continue }
                     flow(tvId).value = RunState.RollingBack(run.plan, i)
                     when (val r = perform(run, i, inverse, rendered, null)) {
