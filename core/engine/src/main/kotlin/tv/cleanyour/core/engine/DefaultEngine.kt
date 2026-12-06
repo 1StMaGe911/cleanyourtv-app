@@ -1062,9 +1062,28 @@ class DefaultEngine(
                     val rendered = try { renderer.render(inverse) } catch (e: RenderRefused) { continue }
                     flow(tvId).value = RunState.RollingBack(run.plan, i)
                     when (val r = perform(run, i, inverse, rendered, null)) {
-                        is Outcome.Lost -> { pause(run, PauseReason.CONNECTION_LOST, r.error); return@guarded }
-                        Outcome.Ok -> { run.done -= i; run.states[i] = NarrationState.UPCOMING }
-                        else -> {}
+                        is Outcome.Lost -> {
+                            pause(run, PauseReason.CONNECTION_LOST, r.error)
+                            return@guarded
+                        }
+                        Outcome.Ok -> {
+                            run.done -= i
+                            run.states[i] = NarrationState.UPCOMING
+                        }
+                        is Outcome.Refused -> {
+                            if (inverse is Op.SetHome) {
+                                log("engine: undo SetHome refused (exit ${r.exit}); stderr: ${r.stderr.take(512).replace(Regex("[\\r\\n]+"), " ")}")
+                                pause(run, PauseReason.STEP_FAILED, AdbError.NonZeroExit(r.exit, r.stderr.take(4096)))
+                                return@guarded
+                            }
+                        }
+                        is Outcome.Failed -> {
+                            if (inverse is Op.SetHome) {
+                                log("engine: undo SetHome failed: ${r.detail.take(512)}")
+                                pause(run, PauseReason.STEP_FAILED, r.error)
+                                return@guarded
+                            }
+                        }
                     }
                 }
                 end(run, RunStatus.ROLLED_BACK, run.home)
