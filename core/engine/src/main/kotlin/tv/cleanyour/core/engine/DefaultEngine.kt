@@ -1061,7 +1061,15 @@ class DefaultEngine(
                     if (inverse is Op.Enable && inverse.pkg in restoredStockPackages) continue
                     val rendered = try { renderer.render(inverse) } catch (e: RenderRefused) { continue }
                     flow(tvId).value = RunState.RollingBack(run.plan, i)
-                    when (val r = perform(run, i, inverse, rendered, null)) {
+                    val homeOutcome = if (inverse is Op.SetHome) {
+                        val stockEnableIndex = run.stockLaunchers.firstOrNull { it == inverse.component }?.pkg?.let { pkg ->
+                            undoOps.firstOrNull { it.second == Op.Enable(pkg) }?.first
+                        }
+                        restoreHomeWithRetry(run, i, inverse, rendered, stockEnableIndex)
+                    } else {
+                        perform(run, i, inverse, rendered, null)
+                    }
+                    when (val r = homeOutcome) {
                         is Outcome.Lost -> {
                             pause(run, PauseReason.CONNECTION_LOST, r.error)
                             return@guarded
@@ -1072,14 +1080,14 @@ class DefaultEngine(
                         }
                         is Outcome.Refused -> {
                             if (inverse is Op.SetHome) {
-                                log("engine: undo SetHome refused (exit ${r.exit}); stderr: ${r.stderr.take(512).replace(Regex("[\\r\\n]+"), " ")}")
+                                log("engine: undo SetHome refused after retries (exit ${r.exit}); stderr: ${r.stderr.take(512).replace(Regex("[\\r\\n]+"), " ")}")
                                 pause(run, PauseReason.STEP_FAILED, AdbError.NonZeroExit(r.exit, r.stderr.take(4096)))
                                 return@guarded
                             }
                         }
                         is Outcome.Failed -> {
                             if (inverse is Op.SetHome) {
-                                log("engine: undo SetHome failed: ${r.detail.take(512)}")
+                                log("engine: undo SetHome failed after retries: ${r.detail.take(512)}")
                                 pause(run, PauseReason.STEP_FAILED, r.error)
                                 return@guarded
                             }
@@ -1089,6 +1097,81 @@ class DefaultEngine(
                 end(run, RunStatus.ROLLED_BACK, run.home)
             }
         }
+    }
+
+    // Salute TV's PackageManager can transiently reject HOME restoration immediately after a
+    // launcher is enabled. Re-read the live package and HOME state, re-enable if needed, and retry
+    // the idempotent SetHome write. A failed command is considered successful only when a fresh
+    // HOME read proves that the requested stock component is already the active resolver.
+    private suspend fun restoreHomeWithRetry(
+        run: Run,
+        index: Int,
+        op: Op.SetHome,
+        rendered: Rendered,
+        enableIndex: Int?,
+    ): Outcome {
+        var last: Outcome = Outcome.Failed(AdbError.Transport.Protocol("HOME restore was not attempted"), "HOME restore was not attempted")
+        repeat(3) { attempt ->
+            val stock = run.stockLaunchers.firstOrNull { it == op.component }
+            if (stock != null) {
+                val dump = try {
+                    read(run.session, renderer.render(Op.Read(ProbeKind.PACKAGE_DUMP, ReadArg.Pkg(stock.pkg))))
+                } catch (e: AdbException) {
+                    return if (e.error.isLost()) Outcome.Lost(e.error)
+                    else Outcome.Failed(e.error, "stock launcher package state could not be read")
+                }
+                val state = PackageDump.enabledState(dump)
+                if (state == EnabledState.DISABLED || state == EnabledState.DISABLED_USER || state == null) {
+                    val enable = Op.Enable(stock.pkg)
+                    val enableResult = perform(run, enableIndex ?: index, enable, renderer.render(enable), null)
+                    if (enableResult is Outcome.Lost) return enableResult
+                    // Some TV builds return a non-zero status even when the package has become enabled.
+                    val afterEnable = try {
+                        read(run.session, renderer.render(Op.Read(ProbeKind.PACKAGE_DUMP, ReadArg.Pkg(stock.pkg))))
+                    } catch (e: AdbException) {
+                        return if (e.error.isLost()) Outcome.Lost(e.error)
+                        else Outcome.Failed(e.error, "stock launcher state could not be verified after enable")
+                    }
+                    val enabled = PackageDump.enabledState(afterEnable)
+                    if (enabled != EnabledState.ENABLED && enabled != EnabledState.DEFAULT) {
+                        last = enableResult
+                        if (attempt < 2) { delay(1_500L); return@repeat }
+                        return last
+                    }
+                    delay(1_000L)
+                }
+            }
+
+            // Do not issue a redundant write if a previous attempt actually took effect.
+            val currentHome = try {
+                read(run.session, renderer.render(Op.Read(ProbeKind.HOME)))
+            } catch (e: AdbException) {
+                return if (e.error.isLost()) Outcome.Lost(e.error)
+                else Outcome.Failed(e.error, "current HOME could not be read before restoration")
+            }
+            if (renderer.check(op, currentHome, null) == VerifyResult.Ok) {
+                journal.append(JournalRecord.Done(run.plan.id, index, 0, verified = true, ms = 0, resumed = true))
+                return Outcome.Ok
+            }
+
+            last = perform(run, index, op, rendered, null)
+            if (last == Outcome.Ok || last is Outcome.Lost) return last
+
+            // A non-zero exit can race PackageManager's HOME publication. Verify the state before
+            // retrying; never report success unless the TV itself confirms the requested component.
+            val afterAttempt = try {
+                read(run.session, renderer.render(Op.Read(ProbeKind.HOME)))
+            } catch (e: AdbException) {
+                return if (e.error.isLost()) Outcome.Lost(e.error)
+                else Outcome.Failed(e.error, "HOME could not be verified after restoration attempt")
+            }
+            if (renderer.check(op, afterAttempt, null) == VerifyResult.Ok) {
+                journal.append(JournalRecord.Done(run.plan.id, index, 0, verified = true, ms = 0, resumed = true))
+                return Outcome.Ok
+            }
+            if (attempt < 2) delay(1_500L)
+        }
+        return last
     }
 
     // Waits for its own work to settle before returning (the work itself runs in the engine's scope,
