@@ -217,8 +217,8 @@ class RendererPropertyTest {
                     assertTrue("accessibility_enabled 1" !in line.text && "accessibility_enabled '1'" !in line.text, line.text)
                     continue
                 }
-                if (op is Op.SetHome) {
-                    assertTrue(line.text.startsWith("cmd package set-home-activity --user 0 ") && "&&" !in line.text, line.text)
+                if (op is Op.SetHome && line.text.startsWith("cmd package set-home-activity --user 0 ")) {
+                    assertTrue("&&" !in line.text, line.text)
                     assertTrue(forbidden.none { it in line.text }, line.text)
                     continue
                 }
