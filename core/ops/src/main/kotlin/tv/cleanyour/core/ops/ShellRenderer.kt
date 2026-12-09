@@ -87,8 +87,13 @@ class ShellRenderer(private val watchdogVariant: WatchdogVariant = WatchdogVaria
             val privilege = if (op.key == SettingKey.ADB_ENABLED || op.key == SettingKey.ADB_WIFI_ENABLED) Privilege.SESSION_END else Privilege.PROFILE_STEP
             Rendered(op, lines(line(*argv.toTypedArray())), null, privilege, Op.Read(ProbeKind.SETTINGS, ReadArg.Ns(op.key.ns)), T_DEFAULT, CAP_DEFAULT)
         }
-        is Op.SetHome -> Rendered(op, lines(line(CMD, "package", "set-home-activity", USER, "0", comp(op.component))), null,
-            Privilege.TAKEOVER, Op.Read(ProbeKind.HOME), T_DEFAULT, CAP_DEFAULT)
+        is Op.SetHome -> {
+            // Salute TV rejects the quoted command form for this operation.
+            // Revalidate the component and escape its only shell metacharacter, dollar.
+            val component = shellHomeComponent(comp(op.component))
+            Rendered(op, lines(ShellLine("cmd package set-home-activity --user 0 $component")), null,
+                Privilege.TAKEOVER, Op.Read(ProbeKind.HOME), T_DEFAULT, CAP_DEFAULT)
+        }
         is Op.VerifyHome -> { comp(op.expected); Rendered(op, lines(line(*HOME_ARGV)), null, Privilege.READ, null, T_DEFAULT, CAP_DEFAULT) }
         is Op.ArmHomeWatchdog -> {
             // A token file left by an earlier run of the same plan would defuse this watchdog from
@@ -359,6 +364,7 @@ class ShellRenderer(private val watchdogVariant: WatchdogVariant = WatchdogVaria
         require(CLASS_RE.matches(c.cls) && c.flat.length <= 300) { "component class fails CLASS_RE" }
         return c.flat
     }
+    private fun shellHomeComponent(component: String): String = component.replace("$", "\\$")
     private fun sha(s: Sha256) { require(SHA256_RE.matches(s.hex)) { "sha256 fails SHA256_RE" } }
     private fun token(t: RunToken): RunToken { require(RUN_TOKEN_RE.matches(t.value)) { "run token fails RUN_TOKEN_RE" }; return t }
     private fun processPattern(t: RunToken): String = Watchdog.processPattern(token(t))
