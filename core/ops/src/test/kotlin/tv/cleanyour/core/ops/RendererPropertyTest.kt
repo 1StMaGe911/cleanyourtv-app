@@ -134,6 +134,11 @@ class RendererPropertyTest {
                 assertTrue(Watchdog.matches(WatchdogVariant.NOHUP_SETSID, r.lines[1].text, op.stock, op.seconds, op.token))
                 return@repeat
             }
+            if (op is Op.SetHome) {
+                val pkg = op.component.pkg.value
+                assertEquals("pm enable --user 0 $pkg && cmd package set-home-activity --user 0 $pkg", r.lines.single().text)
+                return@repeat
+            }
             // RFC-THEME-1: the provider's write is its template filled with the file, after the push to its staging file.
             if (op is Op.PushAsset && op.route == FileRoute.THEME_PROVIDER) {
                 assertTrue(ThemeProviderLines.matchesWrite(r.lines.single().text, op.dest), r.lines.single().text)
@@ -212,6 +217,11 @@ class RendererPropertyTest {
                     assertTrue("accessibility_enabled 1" !in line.text && "accessibility_enabled '1'" !in line.text, line.text)
                     continue
                 }
+                if (op is Op.SetHome) {
+                    assertTrue(line.text.startsWith("pm enable --user 0 ") && "&& cmd package set-home-activity --user 0 " in line.text, line.text)
+                    assertTrue(forbidden.none { it in line.text }, line.text)
+                    continue
+                }
                 val argv = ShellTokens.tokenize(line.text)
                 assertTrue(argv.none { it in forbidden }, line.text)
                 assertTrue(argv.none { "WRITE_SECURE_SETTINGS" in it || "BIND_NOTIFICATION_LISTENER" in it }, line.text)
@@ -281,6 +291,11 @@ class RendererPropertyTest {
             val r = renderer.render(inverse)
             // RFC-HELPER-1: the add's inverse is the helper's TV-side removal template.
             if (inverse is Op.AccessibilityRemove) { assertTrue(helperLineIsItsTemplate(inverse, r.lines.single().text)); return@repeat }
+            if (inverse is Op.SetHome) {
+                val pkg = inverse.component.pkg.value
+                assertEquals("pm enable --user 0 $pkg && cmd package set-home-activity --user 0 $pkg", r.lines.single().text)
+                return@repeat
+            }
             r.lines.forEach { ShellTokens.assertLine(it.text) }
         }
     }
