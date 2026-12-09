@@ -135,7 +135,7 @@ class RendererPropertyTest {
                 return@repeat
             }
             if (op is Op.SetHome) {
-                val component = op.component.flat.replace("$", "\\\\$")
+                val component = op.component.flat.replace("$", "\\$")
                 assertEquals("cmd package set-home-activity --user 0 $component", r.lines.single().text)
                 return@repeat
             }
@@ -292,7 +292,7 @@ class RendererPropertyTest {
             // RFC-HELPER-1: the add's inverse is the helper's TV-side removal template.
             if (inverse is Op.AccessibilityRemove) { assertTrue(helperLineIsItsTemplate(inverse, r.lines.single().text)); return@repeat }
             if (inverse is Op.SetHome) {
-                val component = inverse.component.flat.replace("$", "\\\\$")
+                val component = inverse.component.flat.replace("$", "\\$")
                 assertEquals("cmd package set-home-activity --user 0 $component", r.lines.single().text)
                 return@repeat
             }
