@@ -754,7 +754,12 @@ class DefaultEngine(
                 // stderr. Preserve both in the journal so a problem report can show the actual
                 // reason (after LogCodes.clean redacts the TV-provided text).
                 val output = listOf(r.stdout, r.stderr).filter { it.isNotBlank() }.joinToString(" | ")
-                return Outcome.Refused(r.exit, output)
+                // Salute TV's PackageManager returns "Failed to set default home" when RoleManager
+                // rejects the HOME role. Capture the facts needed to distinguish a disabled package
+                // from a package which no longer qualifies as a HOME candidate. These are read-only
+                // probes and run only after SetHome has failed.
+                val homeFacts = if (op is Op.SetHome) homeFailureFacts(session, op.component.pkg) else ""
+                return Outcome.Refused(r.exit, listOf(output, homeFacts).filter { it.isNotBlank() }.joinToString(" | "))
             }
             ownOutput = r.stdout
         }
@@ -837,6 +842,39 @@ class DefaultEngine(
             out = send(session, line, ExecSpec(timeoutMs = rendered.timeoutMs, stdoutCap = rendered.stdoutCap, retry = RetryClass.IDEMPOTENT_READ)).stdout
         }
         return out
+    }
+
+    // Read-only facts for a rejected HOME role assignment. Keep the report compact: no full
+    // dumpsys output, network details, or unrelated package names are recorded.
+    private suspend fun homeFailureFacts(session: TvSession, pkg: PackageName): String {
+        suspend fun probe(command: String): String? = try {
+            val result = send(
+                session,
+                ShellLine(command),
+                ExecSpec(timeoutMs = 5_000L, stdoutCap = 16_384, retry = RetryClass.IDEMPOTENT_READ),
+            )
+            if (result.exit == 0) result.stdout else null
+        } catch (_: Throwable) {
+            null
+        }
+
+        val disabled = probe("pm list packages -d --user 0")
+        val enabled = probe("pm list packages -e --user 0")
+        val candidates = probe("cmd package query-activities --brief --components --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME")
+        val holders = probe("cmd role get-role-holders --user 0 android.app.role.HOME")
+        val packageState = when {
+            disabled?.lineSequence()?.any { it.trim() == "package:${pkg.value}" } == true -> "disabled"
+            enabled?.lineSequence()?.any { it.trim() == "package:${pkg.value}" } == true -> "enabled"
+            else -> "unknown"
+        }
+        val isCandidate = candidates?.lineSequence()?.any { it.contains(pkg.value) }
+        val candidateState = when (isCandidate) {
+            true -> "yes"
+            false -> "no"
+            null -> "unavailable"
+        }
+        val roleHolders = holders?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString(",") ?: "unavailable"
+        return "HOME diagnostics: package=${packageState}; candidate=${candidateState}; roleHolders=${roleHolders.take(300)}"
     }
 
     // The single call site of TvSession.exec in the engine (the lint in :core:engine tests).
