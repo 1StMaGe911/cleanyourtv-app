@@ -42,7 +42,7 @@ class GoldenTest {
             val r = ShellRenderer(c.variant).render(c.op)
             for (line in r.lines) {
                 if (c.op is Op.SetHome) {
-                    assertEquals("cmd package set-home-activity --user 0 " + (c.op as Op.SetHome).component.pkg.value, line.text, c.name)
+                    assertEquals("cmd package set-home-activity --user 0 " + (c.op as Op.SetHome).component.flat, line.text, c.name)
                     continue
                 }
                 if (c.op is Op.ArmHomeWatchdog && line === r.lines.last()) continue   // the one multi-command template, checked by WatchdogTest
