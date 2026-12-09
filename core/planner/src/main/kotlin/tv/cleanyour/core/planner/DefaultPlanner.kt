@@ -937,7 +937,11 @@ class DefaultPlanner(
                         val original = prior.packageState ?: continue
                         if (current.enabled == original) continue
                         val inverse = renderer.inverse(c.op, prior)?.let { protectedInverse(t.pkg, it) } ?: continue
-                        step(inverse, Prior(packageState = current.enabled), GROUP_UNDO, undoNarration(inverse, t.pkg), FailurePolicy.CONTINUE)
+                        // Restoring the package that will receive HOME is a prerequisite, not a
+                        // best-effort cleanup. Continuing after a failed Enable/DefaultState would
+                        // only produce the misleading later error "Failed to set default home".
+                        val restorePolicy = if (originalHome?.pkg == t.pkg) FailurePolicy.STOP_AND_ROLLBACK else FailurePolicy.CONTINUE
+                        step(inverse, Prior(packageState = current.enabled), GROUP_UNDO, undoNarration(inverse, t.pkg), restorePolicy)
                     }
                     is UndoOrder.Target.Setting -> {
                         val original = c.prior?.settingValue
