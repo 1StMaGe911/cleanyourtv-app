@@ -23,6 +23,7 @@ import tv.cleanyour.core.model.Prior
 import tv.cleanyour.core.model.ProbeKind
 import tv.cleanyour.core.model.Profile
 import tv.cleanyour.core.model.ReadArg
+import tv.cleanyour.core.model.RawShell
 import tv.cleanyour.core.model.Sha256
 import tv.cleanyour.core.model.SettingKey
 import tv.cleanyour.core.model.ShellLine
@@ -846,6 +847,7 @@ class DefaultEngine(
 
     // Read-only facts for a rejected HOME role assignment. Keep the report compact: no full
     // dumpsys output, network details, or unrelated package names are recorded.
+    @OptIn(RawShell::class)
     private suspend fun homeFailureFacts(session: TvSession, pkg: PackageName): String {
         suspend fun probe(command: String): String? = try {
             val result = send(
