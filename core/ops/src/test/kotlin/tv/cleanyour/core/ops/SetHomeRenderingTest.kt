@@ -6,23 +6,24 @@ import tv.cleanyour.core.model.PackageName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class SetHomeRenderingTest {
     private val renderer = ShellRenderer()
 
-    @Test fun emitsTheUnquotedSaluteCompatibleCommand() {
+    @Test fun enablesTargetBeforeAssigningHomeRole() {
         val op = Op.SetHome(Component(PackageName("ru.sberdevices.starlauncher"), ".ui.mainscreen.MainActivity"))
         assertEquals(
-            "cmd package set-home-activity --user 0 ru.sberdevices.starlauncher/.ui.mainscreen.MainActivity",
+            "pm enable --user 0 ru.sberdevices.starlauncher && cmd package set-home-activity --user 0 ru.sberdevices.starlauncher",
             renderer.render(op).lines.single().text,
         )
     }
 
-    @Test fun escapesDollarInValidatedInnerClassNames() {
+    @Test fun usesOnlyValidatedPackageNameForRoleAssignment() {
         val op = Op.SetHome(Component(PackageName("com.vendor.home"), "Home\$Nested"))
-        val expected = "cmd package set-home-activity --user 0 " +
-            "com.vendor.home/Home" + "\\" + "\$" + "Nested"
-        assertEquals(expected, renderer.render(op).lines.single().text)
+        val line = renderer.render(op).lines.single().text
+        assertEquals("pm enable --user 0 com.vendor.home && cmd package set-home-activity --user 0 com.vendor.home", line)
+        assertFalse("\$" in line)
     }
 
     @Test fun componentGrammarRejectsShellSyntax() {
