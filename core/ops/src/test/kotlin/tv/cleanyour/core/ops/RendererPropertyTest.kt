@@ -136,7 +136,7 @@ class RendererPropertyTest {
             }
             if (op is Op.SetHome) {
                 val pkg = op.component.pkg.value
-                assertEquals("pm enable --user 0 $pkg && cmd package set-home-activity --user 0 $pkg", r.lines.single().text)
+                assertEquals("cmd package set-home-activity --user 0 $pkg", r.lines.single().text)
                 return@repeat
             }
             // RFC-THEME-1: the provider's write is its template filled with the file, after the push to its staging file.
@@ -218,7 +218,7 @@ class RendererPropertyTest {
                     continue
                 }
                 if (op is Op.SetHome) {
-                    assertTrue(line.text.startsWith("pm enable --user 0 ") && "&& cmd package set-home-activity --user 0 " in line.text, line.text)
+                    assertTrue(line.text.startsWith("cmd package set-home-activity --user 0 ") && "&&" !in line.text, line.text)
                     assertTrue(forbidden.none { it in line.text }, line.text)
                     continue
                 }
@@ -293,7 +293,7 @@ class RendererPropertyTest {
             if (inverse is Op.AccessibilityRemove) { assertTrue(helperLineIsItsTemplate(inverse, r.lines.single().text)); return@repeat }
             if (inverse is Op.SetHome) {
                 val pkg = inverse.component.pkg.value
-                assertEquals("pm enable --user 0 $pkg && cmd package set-home-activity --user 0 $pkg", r.lines.single().text)
+                assertEquals("cmd package set-home-activity --user 0 $pkg", r.lines.single().text)
                 return@repeat
             }
             r.lines.forEach { ShellTokens.assertLine(it.text) }
