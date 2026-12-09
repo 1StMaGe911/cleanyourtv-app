@@ -37,8 +37,11 @@ class HelperSectionTest {
         val bytes = "{\n  \"stock_home_redirect\": \"com.google.android.tvlauncher\",\n  \"key_filter\": false\n}\n".encodeToByteArray()
         val sha = sha256Of(bytes)
         tv.blobs[sha] = bytes
+        // Home helper is intentionally gated to the Haier MatrixTV EE Android 14 profile.
+        // Keep this scripted fixture explicit rather than using Harness's default Xiaomi profile.
+        val helperProfile = profile().copy(id = "aqua-matrixtv-ee-50")
         val planner = DefaultPlanner(clock, idGen, renderer, transport, "0.4.8", homeHelper = true)
-        return plan(PlanRequest.Setup(ProfileResolution.Exact(profile()), Choices(emptySet(), emptySet(), null, null, true, false, false, false,
+        return plan(PlanRequest.Setup(ProfileResolution.Exact(helperProfile), Choices(emptySet(), emptySet(), null, null, true, false, false, false,
             wizardWifi = WizardWifi.NOT_OWNER, homeHelper = true), artifact, Level.SIMPLE, config = BlobRef(sha, bytes.size.toLong(), "blob:config")), planner)
     }
 
