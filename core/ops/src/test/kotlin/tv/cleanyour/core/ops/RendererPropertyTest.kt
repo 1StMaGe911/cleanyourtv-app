@@ -135,8 +135,7 @@ class RendererPropertyTest {
                 return@repeat
             }
             if (op is Op.SetHome) {
-                val component = op.component.flat.replace("$", "\\$")
-                assertEquals("cmd package set-home-activity --user 0 $component", r.lines.single().text)
+                assertEquals("cmd package set-home-activity --user 0 ${op.component.pkg.value}", r.lines.single().text)
                 return@repeat
             }
             // RFC-THEME-1: the provider's write is its template filled with the file, after the push to its staging file.
@@ -292,8 +291,7 @@ class RendererPropertyTest {
             // RFC-HELPER-1: the add's inverse is the helper's TV-side removal template.
             if (inverse is Op.AccessibilityRemove) { assertTrue(helperLineIsItsTemplate(inverse, r.lines.single().text)); return@repeat }
             if (inverse is Op.SetHome) {
-                val component = inverse.component.flat.replace("$", "\\$")
-                assertEquals("cmd package set-home-activity --user 0 $component", r.lines.single().text)
+                assertEquals("cmd package set-home-activity --user 0 ${inverse.component.pkg.value}", r.lines.single().text)
                 return@repeat
             }
             r.lines.forEach { ShellTokens.assertLine(it.text) }
