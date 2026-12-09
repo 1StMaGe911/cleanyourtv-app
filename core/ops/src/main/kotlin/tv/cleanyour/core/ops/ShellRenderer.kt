@@ -88,12 +88,11 @@ class ShellRenderer(private val watchdogVariant: WatchdogVariant = WatchdogVaria
             Rendered(op, lines(line(*argv.toTypedArray())), null, privilege, Op.Read(ProbeKind.SETTINGS, ReadArg.Ns(op.key.ns)), T_DEFAULT, CAP_DEFAULT)
         }
         is Op.SetHome -> {
-            // set-home-activity uses Android's HOME role. A disabled launcher is not an eligible
-            // role holder on Android 13 (including Salute TV), even if it was the stock HOME.
-            // Enable the validated target first, then assign its package as the HOME role holder.
-            comp(op.component) // revalidate the complete component; Android resolves the HOME activity by package.
-            val packageName = pkg(op.component.pkg)
-            Rendered(op, lines(ShellLine("cmd package set-home-activity --user 0 $packageName")), null,
+            // Android's shell command takes a flattened ComponentName, not just a package name:
+            // package-only input is interpreted as a class name and can produce an invalid HOME.
+            // The planner enables the target in its own guarded step before assigning this role.
+            val component = comp(op.component)
+            Rendered(op, lines(ShellLine("cmd package set-home-activity --user 0 $component")), null,
                 Privilege.TAKEOVER, Op.Read(ProbeKind.HOME), T_DEFAULT, CAP_DEFAULT)
         }
         is Op.VerifyHome -> { comp(op.expected); Rendered(op, lines(line(*HOME_ARGV)), null, Privilege.READ, null, T_DEFAULT, CAP_DEFAULT) }
