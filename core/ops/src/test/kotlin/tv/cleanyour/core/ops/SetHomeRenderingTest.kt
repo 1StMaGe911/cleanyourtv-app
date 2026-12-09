@@ -22,16 +22,7 @@ class SetHomeRenderingTest {
     @Test fun usesValidatedFlattenedComponentForRoleAssignment() {
         val op = Op.SetHome(Component(PackageName("com.vendor.home"), "Home\$Nested"))
         val line = renderer.render(op).lines.single().text
-        assertEquals("cmd package set-home-activity --user 0 com.vendor.home/Home" + '\\' + '
-    }
-
-    @Test fun componentGrammarRejectsShellSyntax() {
-        assertFailsWith<IllegalArgumentException> {
-            Component(PackageName("com.vendor.home"), "Home;id")
-        }
-    }
-}
- + "Nested", line)
+        assertEquals("cmd package set-home-activity --user 0 com.vendor.home/Home" + '\\' + '$' + "Nested", line)
         assertTrue("\\$" in line)
     }
 
