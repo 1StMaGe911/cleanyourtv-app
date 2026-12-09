@@ -854,7 +854,9 @@ class DefaultEngine(
                 ExecSpec(timeoutMs = 5_000L, stdoutCap = 16_384, retry = RetryClass.IDEMPOTENT_READ),
             )
             if (result.exit == 0) result.stdout else null
-        } catch (_: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         }
 
