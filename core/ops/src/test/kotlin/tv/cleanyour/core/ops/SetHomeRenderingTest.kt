@@ -11,10 +11,10 @@ import kotlin.test.assertFalse
 class SetHomeRenderingTest {
     private val renderer = ShellRenderer()
 
-    @Test fun enablesTargetBeforeAssigningHomeRole() {
+    @Test fun assignsHomeRoleWithOneCommandAfterPlannerEnablesTarget() {
         val op = Op.SetHome(Component(PackageName("ru.sberdevices.starlauncher"), ".ui.mainscreen.MainActivity"))
         assertEquals(
-            "pm enable --user 0 ru.sberdevices.starlauncher && cmd package set-home-activity --user 0 ru.sberdevices.starlauncher",
+            "cmd package set-home-activity --user 0 ru.sberdevices.starlauncher",
             renderer.render(op).lines.single().text,
         )
     }
@@ -22,7 +22,7 @@ class SetHomeRenderingTest {
     @Test fun usesOnlyValidatedPackageNameForRoleAssignment() {
         val op = Op.SetHome(Component(PackageName("com.vendor.home"), "Home\$Nested"))
         val line = renderer.render(op).lines.single().text
-        assertEquals("pm enable --user 0 com.vendor.home && cmd package set-home-activity --user 0 com.vendor.home", line)
+        assertEquals("cmd package set-home-activity --user 0 com.vendor.home", line)
         assertFalse("\$" in line)
     }
 
