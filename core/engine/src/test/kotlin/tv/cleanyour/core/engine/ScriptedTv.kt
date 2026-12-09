@@ -192,7 +192,12 @@ class ScriptedTv(initial: Snapshot = Samples.miTvSnapshot()) : TvSession {
             line.startsWith("pm path ") -> ok(if (pkg(2) in packages) "package:/data/app/${tokens[2]}-1/base.apk\n" else "")
             line.startsWith("dumpsys package ") && tokens.size == 3 && tokens[2] != "packages" -> ok(dump(pkg(2)))
             line.startsWith("cmd package set-home-activity --user 0 ") -> {
-                val c = component(tokens[5])
+                val target = tokens[5]
+                val packageName = PackageName(target.substringBefore('/'))
+                // PackageManager accepts a package name and resolves the actual HOME activity.
+                // Keep the fixture-known component instead of inventing package/package.
+                val c = if ('/' in target) component(target) else
+                    claimants.firstOrNull { it.pkg == packageName } ?: Component(packageName, ".MainActivity")
                 if (c.pkg !in packages || isOff(c.pkg)) fail("Error: component not enabled") else { home = c; if (c !in claimants) claimants += c; ok() }
             }
             line.startsWith("cmd package resolve-activity --brief") -> {
