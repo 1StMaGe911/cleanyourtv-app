@@ -91,7 +91,7 @@ class ShellRenderer(private val watchdogVariant: WatchdogVariant = WatchdogVaria
             // Android's shell command takes a flattened ComponentName, not just a package name:
             // package-only input is interpreted as a class name and can produce an invalid HOME.
             // The planner enables the target in its own guarded step before assigning this role.
-            val component = comp(op.component)
+            val component = comp(op.component).replace("$", "\\$")
             Rendered(op, lines(ShellLine("cmd package set-home-activity --user 0 $component")), null,
                 Privilege.TAKEOVER, Op.Read(ProbeKind.HOME), T_DEFAULT, CAP_DEFAULT)
         }
