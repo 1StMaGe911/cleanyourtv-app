@@ -1,5 +1,5 @@
 # undo-everything-remove-launcher
-step 0: group=undo policy=CONTINUE narration=Switching Tvlauncher back on
+step 0: group=undo policy=STOP_AND_ROLLBACK narration=Switching Tvlauncher back on
   prior: packageState=DISABLED_USER
   'pm' 'enable' '--user' '0' 'com.google.android.tvlauncher'
 step 1: group=home policy=STOP_AND_ROLLBACK narration=Making the TV's own home screen the default
