@@ -4,6 +4,7 @@ import tv.cleanyour.core.model.ChangeRecord
 import tv.cleanyour.core.model.Component
 import tv.cleanyour.core.model.DeviceFacts
 import tv.cleanyour.core.model.EnabledState
+import tv.cleanyour.core.ops.FailurePolicy
 import tv.cleanyour.core.model.Op
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.model.PackageState
@@ -128,8 +129,11 @@ class UndoSafetyTest {
                 override suspend fun resolve(facts: DeviceFacts) = ProfileResolution.Exact(PlannerFixtures.profile())
             }
             val planner = PlannerFixtures.planner(profiles = source)
-            val ops = undo(ours, records, planner).steps.map { it.op }
+            val plan = undo(ours, records, planner)
+            val ops = plan.steps.map { it.op }
             assertTrue(Op.SetHome(stock) in ops, "${records.size} records: $ops")
+            val restore = plan.steps.first { it.op == Op.Enable(stock.pkg) || it.op == Op.DefaultState(stock.pkg) }
+            assertEquals(FailurePolicy.STOP_AND_ROLLBACK, restore.onFailure, "stock launcher must be restored before HOME: ${records.size} records")
             assertTrue(ops.none { (it as? Op.SetHome)?.component == chooser })
             val reset = planner.plan(PlanRequest.BeforeFactoryReset, ours, PlannerFixtures.facts, records)
             val resetOps = assertIs<PlanResult.Ok>(reset, reset.toString()).plan.steps.map { it.op }
