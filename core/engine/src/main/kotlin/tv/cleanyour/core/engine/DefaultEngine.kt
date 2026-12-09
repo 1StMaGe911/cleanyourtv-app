@@ -749,7 +749,13 @@ class DefaultEngine(
         (rendered.transfer as? Transfer.Push)?.let { t -> session.push(t.src, t.dest) }
         for (line in rendered.lines) {
             val r = send(session, line, ExecSpec(timeoutMs = rendered.timeoutMs, stdoutCap = rendered.stdoutCap, retry = RetryClass.NEVER))
-            if (r.exit != 0) return Outcome.Refused(r.exit, r.stderr)
+            if (r.exit != 0) {
+                // Some Android/vendor shell commands print their diagnostic to stdout rather than
+                // stderr. Preserve both in the journal so a problem report can show the actual
+                // reason (after LogCodes.clean redacts the TV-provided text).
+                val output = listOf(r.stdout, r.stderr).filter { it.isNotBlank() }.joinToString(" | ")
+                return Outcome.Refused(r.exit, output)
+            }
             ownOutput = r.stdout
         }
         when (val t = rendered.transfer) {
