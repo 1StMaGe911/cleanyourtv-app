@@ -75,6 +75,8 @@ case "${1-} ${2-}" in
       if user0 "$@"; then shift 2; fi
       c="${1-}"
       p="${c%%/*}"
+      # Package-only set-home-activity resolves the package HOME component.
+      case "$c" in */*) ;; *) c="$c/.MainActivity" ;; esac
       state=$(cat "$T/pkg/$p" 2>/dev/null)
       case "$state" in
         ENABLED|DEFAULT) printf '%s' "$c" >"$T/home"; printf 'Success\n'; exit 0 ;;
