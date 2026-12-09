@@ -11,19 +11,20 @@ import kotlin.test.assertTrue
 class SetHomeRenderingTest {
     private val renderer = ShellRenderer()
 
-    @Test fun assignsHomeRoleWithOneCommandAfterPlannerEnablesTarget() {
+    @Test fun assignsHomeRoleByPackageAfterPlannerEnablesTarget() {
         val op = Op.SetHome(Component(PackageName("ru.sberdevices.starlauncher"), ".ui.mainscreen.MainActivity"))
         assertEquals(
-            "cmd package set-home-activity --user 0 ru.sberdevices.starlauncher/.ui.mainscreen.MainActivity",
+            "cmd package set-home-activity --user 0 ru.sberdevices.starlauncher",
             renderer.render(op).lines.single().text,
         )
     }
 
-    @Test fun usesValidatedFlattenedComponentForRoleAssignment() {
+    @Test fun roleAssignmentDoesNotDependOnVendorActivityClassName() {
         val op = Op.SetHome(Component(PackageName("com.vendor.home"), "Home\$Nested"))
-        val line = renderer.render(op).lines.single().text
-        assertEquals("cmd package set-home-activity --user 0 com.vendor.home/Home" + '\\' + '$' + "Nested", line)
-        assertTrue("\\$" in line)
+        assertEquals(
+            "cmd package set-home-activity --user 0 com.vendor.home",
+            renderer.render(op).lines.single().text,
+        )
     }
 
     @Test fun componentGrammarRejectsShellSyntax() {
