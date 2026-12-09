@@ -1120,34 +1120,47 @@ class DefaultEngine(
                     return if (e.error.isLost()) Outcome.Lost(e.error)
                     else Outcome.Failed(e.error, "stock launcher package state could not be read")
                 }
-                val state = PackageDump.enabledState(dump)
-                if (state == EnabledState.DISABLED || state == EnabledState.DISABLED_USER || state == null) {
-                    val enable = Op.Enable(stock.pkg)
-                    val enableResult = perform(run, enableIndex ?: index, enable, renderer.render(enable), null)
-                    if (enableResult is Outcome.Lost) return enableResult
-                    // Some TV builds return a non-zero status even when the package has become enabled.
-                    val afterEnable = try {
-                        read(run.session, renderer.render(Op.Read(ProbeKind.PACKAGE_DUMP, ReadArg.Pkg(stock.pkg))))
-                    } catch (e: AdbException) {
-                        return if (e.error.isLost()) Outcome.Lost(e.error)
-                        else Outcome.Failed(e.error, "stock launcher state could not be verified after enable")
-                    }
-                    val enabled = PackageDump.enabledState(afterEnable)
-                    if (enabled != EnabledState.ENABLED && enabled != EnabledState.DEFAULT) {
-                        last = when (enableResult) {
-                            is Outcome.Refused -> enableResult
-                            is Outcome.Failed -> enableResult
-                            is Outcome.Lost -> enableResult
-                            Outcome.Ok -> Outcome.Failed(
-                                AdbError.Transport.Protocol("stock launcher is still disabled or its state is unknown"),
-                                "stock launcher is still disabled or its state is unknown",
-                            )
-                        }
-                        if (attempt < 2) { delay(1_500L); return@repeat }
-                        return last
-                    }
-                    delay(1_000L)
+                val stateBefore = PackageDump.enabledState(dump)
+
+                // Always issue the idempotent enable before restoring HOME. Some vendor builds
+                // report enabled=0/default in dumpsys even while the launcher is effectively
+                // disabled for the active user. Trusting that field can skip the only operation
+                // that makes set-home-activity succeed.
+                val enable = Op.Enable(stock.pkg)
+                val enableResult = perform(run, enableIndex ?: index, enable, renderer.render(enable), null)
+                if (enableResult is Outcome.Lost) return enableResult
+
+                // Some TV builds return a non-zero status even when the package has become enabled.
+                val afterEnable = try {
+                    read(run.session, renderer.render(Op.Read(ProbeKind.PACKAGE_DUMP, ReadArg.Pkg(stock.pkg))))
+                } catch (e: AdbException) {
+                    return if (e.error.isLost()) Outcome.Lost(e.error)
+                    else Outcome.Failed(e.error, "stock launcher state could not be verified after enable")
                 }
+                val enabled = PackageDump.enabledState(afterEnable)
+                val enableCommand = when (enableResult) {
+                    Outcome.Ok -> "ok"
+                    is Outcome.Refused -> "refused-" + enableResult.exit
+                    is Outcome.Failed -> "failed"
+                    is Outcome.Lost -> "lost"
+                }
+                log("engine: stock HOME enable attempt " + (attempt + 1) + ": before=" +
+                    (stateBefore?.name ?: "unknown") + ", command=" + enableCommand + ", after=" +
+                    (enabled?.name ?: "unknown"))
+                if (enabled != EnabledState.ENABLED && enabled != EnabledState.DEFAULT) {
+                    last = when (enableResult) {
+                        is Outcome.Refused -> enableResult
+                        is Outcome.Failed -> enableResult
+                        is Outcome.Lost -> enableResult
+                        Outcome.Ok -> Outcome.Failed(
+                            AdbError.Transport.Protocol("stock launcher is still disabled or its state is unknown"),
+                            "stock launcher is still disabled or its state is unknown",
+                        )
+                    }
+                    if (attempt < 2) { delay(1_500L); return@repeat }
+                    return last
+                }
+                delay(1_000L)
             }
 
             // Do not issue a redundant write if a previous attempt actually took effect.
