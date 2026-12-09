@@ -119,6 +119,7 @@ class SingleCallSiteLintTest {
             "core/model/src/main/kotlin/tv/cleanyour/core/model/Model.kt",            // the declaration
             "core/ops/src/main/kotlin/tv/cleanyour/core/ops/ShellRenderer.kt",       // the renderer
             "core/engine/src/main/kotlin/tv/cleanyour/core/engine/PlanStore.kt",    // the plan codec (R0: the third opt-in)
+            "core/engine/src/main/kotlin/tv/cleanyour/core/engine/DefaultEngine.kt", // fixed read-only HOME failure probes
             "testing/fixtures/src/main/kotlin/tv/cleanyour/testing/fixtures/OpsFakes.kt",   // the fake renderer (test scope only, rule 5)
         )
         val prefixes = listOf("core/probe/src/main/")
