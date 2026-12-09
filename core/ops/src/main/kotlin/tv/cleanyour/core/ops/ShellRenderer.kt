@@ -93,7 +93,7 @@ class ShellRenderer(private val watchdogVariant: WatchdogVariant = WatchdogVaria
             // Enable the validated target first, then assign its package as the HOME role holder.
             comp(op.component) // revalidate the complete component; Android resolves the HOME activity by package.
             val packageName = pkg(op.component.pkg)
-            Rendered(op, lines(ShellLine("pm enable --user 0 $packageName && cmd package set-home-activity --user 0 $packageName")), null,
+            Rendered(op, lines(ShellLine("cmd package set-home-activity --user 0 $packageName")), null,
                 Privilege.TAKEOVER, Op.Read(ProbeKind.HOME), T_DEFAULT, CAP_DEFAULT)
         }
         is Op.VerifyHome -> { comp(op.expected); Rendered(op, lines(line(*HOME_ARGV)), null, Privilege.READ, null, T_DEFAULT, CAP_DEFAULT) }
