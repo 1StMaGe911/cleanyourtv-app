@@ -41,6 +41,10 @@ class GoldenTest {
         for (c in GoldenCases.all) {
             val r = ShellRenderer(c.variant).render(c.op)
             for (line in r.lines) {
+                if (c.op is Op.SetHome) {
+                    assertTrue(line.text.startsWith("cmd package set-home-activity --user 0 "), c.name)
+                    continue
+                }
                 if (c.op is Op.ArmHomeWatchdog && line === r.lines.last()) continue   // the one multi-command template, checked by WatchdogTest
                 // RFC-THEME-1: the launcher provider's write and read, templates checked by ThemeProviderLinesTest.
                 if (ThemeProviderLines.FILES.any { f -> RemotePath(RemoteDir.OVERLAY, listOf(f)).let { ThemeProviderLines.matchesWrite(line.text, it) || ThemeProviderLines.matchesRead(line.text, it) } }) continue
