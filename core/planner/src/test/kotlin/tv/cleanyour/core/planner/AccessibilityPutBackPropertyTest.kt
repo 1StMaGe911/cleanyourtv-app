@@ -102,6 +102,7 @@ class AccessibilityPutBackPropertyTest {
     // the TV had; accessibility goes on only with nothing else listed (S3); every removal, step R's,
     // Manage's and Undo's, leaves the other entries byte for byte and in order.
     @Test fun theHelperAddsOnlyOurServiceAndEveryRemovalKeepsTheRest() {
+        val helperProfile = PlannerFixtures.profile().copy(id = "aqua-matrixtv-ee-50")
         val helperPlanner = DefaultPlanner(PlannerFixtures.clock, FakeIdGen(), ShellRenderer(),
             OverlayTransport(), "0.4.8", homeHelper = true)
         var helperPlans = 0; var removals = 0
@@ -118,7 +119,7 @@ class AccessibilityPutBackPropertyTest {
                 val plan = (helperPlanner.plan(req, snap, facts, emptyList()) as? PlanResult.Ok)?.plan ?: continue
                 assertTrue(plan.steps.none { it.op is Op.AccessibilityAdd }, "#$i ${req::class.simpleName} without the opt-in adds a service")
             }
-            val req = setup(choices = choices(takeover = false, installLauncher = rnd.nextBoolean()).copy(homeHelper = true)).copy(config = config)
+            val req = setup(profile = helperProfile, choices = choices(takeover = false, installLauncher = rnd.nextBoolean()).copy(homeHelper = true)).copy(config = config)
             val plan = (helperPlanner.plan(req, snap, facts, emptyList()) as? PlanResult.Ok)?.plan ?: return@repeat
             helperPlans++
             val list = snap.settings[SettingKey.ENABLED_ACCESSIBILITY]?.takeIf { it.isNotEmpty() }
