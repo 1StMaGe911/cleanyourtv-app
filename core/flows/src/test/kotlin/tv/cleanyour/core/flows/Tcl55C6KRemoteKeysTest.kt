@@ -54,7 +54,7 @@ class Tcl55C6KRemoteKeysTest {
         val result = Tcl55C6KRemoteKeys.apply(LauncherConfigDoc(), facts, snapshot, PackageName("com.tcl.tv"))
         assertEquals(listOf(83), result.settingsKeyKeycodes)
         assertEquals(listOf("4001:com.tcl.tv"), result.appKeys)
-        assertEquals(true, result.keyFilter)
+        assertEquals(true, HomeHelperKeys.keyFilterOf(result))
     }
 
     @Test fun matches32S4KG13EvenThoughAndroidReportsOnlySmartTv() {
