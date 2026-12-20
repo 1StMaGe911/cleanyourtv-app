@@ -12,7 +12,7 @@ The bundled launcher already has the primitives needed to remap remote buttons:
 - `RemoteKeys` accepts package targets and `guide:<package>` targets.
 - `LiveTvKeys.pick(profile, packages, off)` chooses the profile's Live TV package first, then a known installed and enabled Live TV package.
 
-No extra helper APK is required. The missing production work is safely enabling and managing the launcher accessibility key service from the planner, and writing the model-appropriate key map.
+No extra helper APK is required. The remaining production work is a manually gated user flow, a transaction-safe config update, verified model/remote profiles, and tests. The app must not enable or remove the accessibility service automatically under the current platform constraints.
 
 ## TCL key-code examples in upstream launcher research
 
