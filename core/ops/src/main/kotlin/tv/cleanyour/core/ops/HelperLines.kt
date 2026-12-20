@@ -11,7 +11,7 @@ import tv.cleanyour.core.model.RunToken
 // watchdog (Watchdog), each is a string constant with placeholders that no grammar admits, filled
 // from values checked again here.
 //
-// Only one service is ever added or removed: the launcher's HomeKeyService (SERVICE), in its short
+// Only the two allowlisted launcher services are ever added or removed: HomeKeyService and InputKeyService, each in its short
 // (`com.gathin.tvhome/.HomeKeyService`) or full class form. Every write of the service list is a
 // compare-and-set, or a removal of that one entry with every other entry left byte for byte and in
 // order:
@@ -32,6 +32,7 @@ import tv.cleanyour.core.model.RunToken
 object HelperLines {
     const val PKG = "com.gathin.tvhome"
     val SERVICE = Component(PackageName(PKG), ".HomeKeyService")
+    val INPUT_KEY_SERVICE = Component(PackageName(PKG), ".InputKeyService")
     const val LIST_KEY = "enabled_accessibility_services"
     const val ON_KEY = "accessibility_enabled"
     const val MAX_ENTRIES = 16
@@ -86,7 +87,7 @@ object HelperLines {
         require(!listed(expected, component)) { "the expected list already names ${component.flat}" }
         val result = appended(expected, component)
         require(entries(result).size <= MAX_ENTRIES && COMPONENT_LIST_RE.matches(result)) { "the list would have more than $MAX_ENTRIES entries" }
-        val line = if (expected == null) fill(ADD_UNSET_TEMPLATE, result = result) else fill(ADD_TEMPLATE, expected = expected, result = result)
+        val line = if (expected == null) fill(ADD_UNSET_TEMPLATE, result = result, component = component) else fill(ADD_TEMPLATE, expected = expected, result = result, component = component)
         return checked(line)
     }
 
@@ -95,13 +96,13 @@ object HelperLines {
         require(COMPONENT_LIST_RE.matches(expected)) { "the expected list fails COMPONENT_LIST_RE" }
         require(listed(expected, component)) { "the expected list does not name ${component.flat}" }
         val result = without(expected, component)
-        val line = if (result == null) fill(REMOVE_LAST_TEMPLATE, expected = expected) else fill(REMOVE_TEMPLATE, expected = expected, result = result)
+        val line = if (result == null) fill(REMOVE_LAST_TEMPLATE, expected = expected, component = component) else fill(REMOVE_TEMPLATE, expected = expected, result = result, component = component)
         return checked(line)
     }
 
     fun tvRemove(component: Component, offIfEmpty: Boolean): String {
         ours(component)
-        return checked(fill(TV_REMOVE_TEMPLATE, off = offIfEmpty))
+        return checked(fill(TV_REMOVE_TEMPLATE, off = offIfEmpty, component = component))
     }
 
     fun watchdog(variant: WatchdogVariant, component: Component, seconds: Int, token: RunToken, offIfEmpty: Boolean): String {
@@ -129,19 +130,19 @@ object HelperLines {
         runCatching { watchdog(variant, component, seconds, token, offIfEmpty) == line }.getOrDefault(false)
 
     private fun ours(component: Component) {
-        require(component == SERVICE) { "only ${SERVICE.flat} is ever added or removed" }
+        require(component == SERVICE || component == INPUT_KEY_SERVICE) { "only ${SERVICE.flat} and ${INPUT_KEY_SERVICE.flat} are ever added or removed" }
     }
 
     // ENTRYRE for SERVICE: the package, a slash, the package again or nothing, then the class.
-    private val ENTRY_RE: String = PKG.replace(".", "[.]") + "/(" + PKG.replace(".", "[.]") + ")?" + SERVICE.cls.replace(".", "[.]")
+    private fun entryRegex(component: Component): String = component.pkg.value.replace(".", "[.]") + "/(" + component.pkg.value.replace(".", "[.]") + ")?" + component.cls.replace(".", "[.]")
 
     // One pass per template: a value is never rescanned for placeholders.
-    private fun fill(template: String, expected: String = "", result: String = "", off: Boolean = false): String =
+    private fun fill(template: String, expected: String = "", result: String = "", off: Boolean = false, component: Component = SERVICE): String =
         Regex("EXPECTED|RESULT|ENTRYRE|OFF").replace(template) { m ->
             when (m.value) {
                 "EXPECTED" -> expected
                 "RESULT" -> result
-                "ENTRYRE" -> ENTRY_RE
+                "ENTRYRE" -> entryRegex(component)
                 else -> if (off) OFF else ""
             }
         }

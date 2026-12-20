@@ -29,6 +29,7 @@ class HelperLinesTest {
     private val reader = "com.example.reader/.Reader"
     private val voice = "com.vendor.voice/com.vendor.voice.Assist\$Inner"
     private val input = "com.gathin.tvhome/com.gathin.tvhome.InputKeyService"
+    private val inputKeyService = Component(PackageName("com.gathin.tvhome"), ".InputKeyService")
     private val token = RunToken("0123456789abcdef")
 
     // The TV's sh.
@@ -141,11 +142,13 @@ class HelperLinesTest {
     @Test fun onlyOurServiceIsEverAddedOrRemovedAndNeverTwice() {
         val other = Component(PackageName("com.example.reader"), ".Reader")
         val input = Component(PackageName("com.gathin.tvhome"), ".InputKeyService")
-        for (c in listOf(other, input, Component(PackageName("com.gathin.tvhome"), ".MainActivity"))) {
+        for (c in listOf(other, Component(PackageName("com.gathin.tvhome"), ".MainActivity"))) {
             assertFailsWith<RenderRefused> { renderer.render(Op.AccessibilityAdd(null, c)) }
             assertFailsWith<RenderRefused> { renderer.render(Op.AccessibilityRemove(null, c)) }
             assertFailsWith<RenderRefused> { renderer.render(Op.ArmHelperWatchdog(c, 60, token, false)) }
         }
+        renderer.render(Op.AccessibilityAdd(null, inputKeyService))
+        renderer.render(Op.AccessibilityRemove(null, inputKeyService))
         assertFailsWith<RenderRefused> { renderer.render(Op.AccessibilityAdd("$reader:${service.flat}", service)) }
         assertFailsWith<RenderRefused> { renderer.render(Op.AccessibilityAdd(full, service)) }
         assertFailsWith<RenderRefused> { renderer.render(Op.AccessibilityAdd("not a list", service)) }

@@ -1,6 +1,7 @@
 package tv.cleanyour.core.flows
 
 import tv.cleanyour.core.planner.HomeHelper
+import tv.cleanyour.core.planner.InputKeyHelper
 import tv.cleanyour.core.spec.HomeHelperKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -200,6 +201,8 @@ data class SetupExtras(
     // hold, the TV's own home screen is Google's), and the plan on screen uses it instead of the switch.
     val helperOffer: Boolean = false,
     val helperOn: Boolean = false,
+    val inputKeyOffer: Boolean = false,
+    val inputKeyOn: Boolean = false,
     // 0.4.8 (Restarts): what this phone counted for the TV, and what the Done restart check's read said (HELD, FAILED,
     // or null before it); and (PLAN item 3) the TV's screenshot after Setup sent the look, "This is your TV now".
     val restarts: RestartTally? = null,
@@ -273,6 +276,8 @@ class SetupDeps(
     val homeHelper: Boolean = tv.cleanyour.core.planner.HomeHelper.BUILD_ON,
     // 0.4.8: where the restarts are counted (Restarts); the app gives Manage the same one. Null counts none.
     val restarts: Restarts? = documents?.let { Restarts(it) },
+    // The launcher remote-buttons service is available on supported Android TV models.
+    val inputKeyService: Boolean = true,
 )
 
 // The first-run wizard, screens S1 to S5 (PRODUCT-SPEC 4, UX 2 and 4). One machine per wizard run,
@@ -546,7 +551,8 @@ class SetupMachine(
             }
             is SetupIntent.KeepDebuggingOn -> editDraft { it.copy(keepDebuggingOn = event.on) }
             is SetupIntent.ShowOnTv -> editDraft { it.copy(curtain = event.on) }
-            is SetupIntent.HomeHelper -> if (deps.homeHelper) editDraft { it.copy(homeHelper = event.on) }
+            is SetupIntent.HomeHelper -> if (deps.homeHelper) editDraft { it.copy(homeHelper = event.on, inputKeyService = if (event.on) false else it.inputKeyService) }
+            is SetupIntent.InputKeyService -> if (deps.inputKeyService) editDraft { it.copy(inputKeyService = event.on, homeHelper = if (event.on) false else it.homeHelper) }
             SetupIntent.MakeItClean -> if (after is SetupState.Found && !mutableExtras.value.starting) {
                 mutableExtras.update { it.copy(starting = true) }
                 scope.launch {
@@ -973,7 +979,8 @@ class SetupMachine(
         val choices = Choices(
             kept = draft.kept, extraOff = draft.extraOff, dock = dock,
             theme = theme,
-            installLauncher = possible || helper, takeover = possible, homeHelper = helper,
+            installLauncher = possible || helper || (draft.inputKeyService && installed?.signer == launcher.signer), takeover = possible, homeHelper = helper,
+            inputKeyService = deps.inputKeyService && draft.inputKeyService && !helper,
             replaceLauncherSigner = installed?.signer?.let { it != launcher.signer } ?: false,
             keepDebuggingOn = draft.keepDebuggingOn,
             wizardWifi = wifi,
@@ -1049,6 +1056,7 @@ class SetupMachine(
                 mutableExtras.update {
                     it.copy(commands = commandsOf(r.plan), unknownModel = res !is ProfileResolution.Exact, homePossible = possible, homeBlock = block,
                         helperOffer = helperStock != null || (deps.homeHelper && draft.homeHelper), helperOn = helper,
+                        inputKeyOffer = deps.inputKeyService && !helper && !HomeHelper.listed(snap) && (possible || installed?.signer == launcher.signer), inputKeyOn = draft.inputKeyService,
                         noScreenLock = !deps.screenLock.available(), draft = draft, dock = dock.map { p -> AppChoice(p, label(p)) }, apps = apps,
                         dockColumns = columns, look = sheet, ownPicture = own, ownDim = saved?.dim ?: OwnPicture.DEFAULT_DIM,
                         newPicture = photo?.ref, newDim = photo?.dim ?: OwnPicture.DEFAULT_DIM, waiting = DockLayers.waiting(kept.size, columns),

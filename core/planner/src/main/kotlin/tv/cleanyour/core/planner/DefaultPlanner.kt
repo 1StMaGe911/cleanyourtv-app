@@ -339,6 +339,7 @@ class DefaultPlanner(
             val config = req.config
             // RFC-HELPER-1: the helper and the switch are two answers to one question, never both.
             if (choices.homeHelper && choices.takeover) { refuse(REASON_HELPER_AND_SWITCH); return }
+            if (choices.homeHelper && choices.inputKeyService) { refuse("Home button helper and remote buttons helper cannot be enabled together"); return }
             if ((choices.takeover || choices.homeHelper) && config != null && (launcherSteps || installed(launcher.pkg))) {
                 val overlayGone = !installed(launcher.pkg) || replacesLauncher   // a fresh install, or the uninstall took its files
                 // RFC-THEME-1: the launcher the look reaches is the one this plan installs, else the one on the TV.
@@ -347,6 +348,7 @@ class DefaultPlanner(
             }
             if (choices.takeover) takeover(req.launcher, profile, stockLaunchers, launcherSteps, choices.wizardWifi)
             if (choices.homeHelper) helper(req.launcher, profile, stockLaunchers, launcherSteps, config)
+            if (choices.inputKeyService) inputKey(req.launcher, launcherSteps)
             homeSwitchRows()
             val curtain = req.curtain
             // RF-PROFILES-63 P1: the curtain is an app like the launcher (minSdk TV_MIN_SDK); below it there is none.
@@ -631,6 +633,45 @@ class DefaultPlanner(
             homeScreenPossible = true
         }
 
+        // Opt-in remote input-key helper. The service is appended by compare-and-set; accessibility
+        // is enabled only when no other app's service would be activated as a side effect.
+        fun inputKey(artifact: LauncherArtifact, launcherInstalledByPlan: Boolean) {
+            val current = state(launcher.pkg)
+            if (!launcherInstalledByPlan && !(current != null && current.signer == artifact.signer)) {
+                refuse("the new home screen is not installed and the plan does not install it")
+                return
+            }
+            if (HomeHelper.listed(snapshot)) {
+                refuse("switch off the Home button helper before enabling the remote buttons helper")
+                return
+            }
+            val list = HomeHelper.list(snapshot)
+            if (list != null && !SettingKey.ENABLED_ACCESSIBILITY.valueShape.matches(list)) {
+                refuse("the TV's accessibility list is not in a form the app can change safely")
+                return
+            }
+            val service = InputKeyHelper.SERVICE
+            val listed = HelperLines.listed(list, service)
+            val needsOn = HomeHelper.needsOn(snapshot)
+            if (needsOn && HelperLines.others(list, service).isNotEmpty()) {
+                refuse("accessibility is off on the TV and another app's service is listed; switching it on would start that one too")
+                return
+            }
+            if (!listed && HelperLines.entries(list).size >= HelperLines.MAX_ENTRIES) {
+                refuse("the TV's accessibility list is full")
+                return
+            }
+            if (listed && !needsOn) return
+            val after = if (listed) list!! else HelperLines.appended(list, service)
+            if (!listed) step(Op.AccessibilityAdd(list, service), Prior(settingValue = list), GROUP_HELPER,
+                "Adding the remote buttons helper", FailurePolicy.STOP_AND_ROLLBACK)
+            if (needsOn) step(Op.SettingsPut(SettingKey.ACCESSIBILITY_ENABLED, "1"),
+                Prior(settingValue = snapshot.settings[SettingKey.ACCESSIBILITY_ENABLED]), GROUP_HELPER,
+                "Switching on accessibility for the remote buttons helper", FailurePolicy.STOP_AND_ROLLBACK)
+            accList = after
+            if (needsOn) accOn = "1"
+        }
+
         // The Home button helper (RFC-HELPER-1, test build).
 
         // PLAN 4.3: after the look (which carries stock_home_redirect and key_filter false, and whose
@@ -697,9 +738,9 @@ class DefaultPlanner(
         }
 
         // The removal and, when allowed, accessibility back off; shared by helperOff and Undo.
-        fun helperOut(list: String, group: String, policy: FailurePolicy, records: List<ChangeRecord>) {
-            step(Op.AccessibilityRemove(list, HomeHelper.SERVICE), Prior(settingValue = list), group, NARRATION_HELPER_OFF, policy)
-            accList = HelperLines.without(list)
+        fun helperOut(list: String, group: String, policy: FailurePolicy, records: List<ChangeRecord>, service: Component = HomeHelper.SERVICE) {
+            step(Op.AccessibilityRemove(list, service), Prior(settingValue = list), group, NARRATION_HELPER_OFF, policy)
+            accList = HelperLines.without(list, service)
             if (accList == null && accOn == "1" && HomeHelper.switchedOnByUs(records)) {
                 step(Op.SettingsPut(SettingKey.ACCESSIBILITY_ENABLED, "0"), Prior(settingValue = "1"), group, "Switching accessibility back off", policy)
                 accOn = "0"
@@ -926,9 +967,10 @@ class DefaultPlanner(
                     // add of ours is the earliest record of it. Undo never adds one (a removal is never undone).
                     is UndoOrder.Target.Helper -> {
                         val list = accList
-                        if (c.op !is Op.AccessibilityAdd || !HelperLines.listed(list) || list == null) continue
+                        val added = c.op as? Op.AccessibilityAdd ?: continue
+                        if (list == null || !HelperLines.listed(list, added.component)) continue
                         if (!SettingKey.ENABLED_ACCESSIBILITY.valueShape.matches(list)) continue
-                        helperOut(list, GROUP_UNDO, FailurePolicy.CONTINUE, changes + journals)
+                        helperOut(list, GROUP_UNDO, FailurePolicy.CONTINUE, changes + journals, added.component)
                     }
                     is UndoOrder.Target.PackageEnabled -> {
                         val current = state(t.pkg) ?: continue

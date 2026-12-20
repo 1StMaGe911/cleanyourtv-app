@@ -31,7 +31,7 @@ object UndoOrder {
         val phase: Phase
         data class PackageEnabled(val pkg: PackageName) : Target { override val phase get() = Phase.PACKAGES }
         data class Setting(val key: SettingKey) : Target { override val phase get() = Phase.SETTINGS }
-        data class Helper(val pkg: PackageName) : Target { override val phase get() = Phase.HELPER }   // RFC-HELPER-1
+        data class Helper(val component: tv.cleanyour.core.model.Component) : Target { override val phase get() = Phase.HELPER }   // accessibility services
         data object Home : Target { override val phase get() = Phase.HOME }
         data class App(val pkg: PackageName) : Target { override val phase get() = Phase.APPS }
         data class File(val path: RemotePath) : Target { override val phase get() = Phase.FILES }
@@ -48,8 +48,8 @@ object UndoOrder {
         is Op.Uninstall -> Target.App(op.pkg)
         is Op.PushAsset -> Target.File(op.dest)
         is Op.RemoveFile -> Target.File(op.path)
-        is Op.AccessibilityAdd -> Target.Helper(op.component.pkg)
-        is Op.AccessibilityRemove -> Target.Helper(op.component.pkg)
+        is Op.AccessibilityAdd -> Target.Helper(op.component)
+        is Op.AccessibilityRemove -> Target.Helper(op.component)
         is Op.ArmHelperWatchdog,
         is Op.VerifyHome, is Op.ArmHomeWatchdog, is Op.ConfirmHome, is Op.KillWatchdog, Op.PressHome, is Op.Mkdir,
         is Op.RestartHome, is Op.StartActivity, is Op.Read, is Op.Settle, Op.Reboot, Op.DebugOff, is Op.CurtainCue -> null
