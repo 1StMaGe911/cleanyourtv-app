@@ -197,7 +197,7 @@ object TclRemoteKeyConfig {
             if (entry.startsWith("scan:")) {
                 val parts = entry.split(':', limit = 3)
                 val scan = parts.getOrNull(1)?.trim()?.takeIf { NUMERIC_KEY.matcher(it).matches() }?.toIntOrNull()
-                if (parts.size != 3 || scan !in 1..999999 || parts[2].isBlank()) return null
+                if (parts.size != 3 || scan == null || scan !in 1..999999 || parts[2].isBlank()) return null
                 scancodeCodes += scan
                 continue
             }
