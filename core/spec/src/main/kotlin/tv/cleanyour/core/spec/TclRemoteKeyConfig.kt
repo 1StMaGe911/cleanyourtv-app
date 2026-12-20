@@ -39,7 +39,7 @@ object TclRemoteKeyConfig {
             ?: return Result.Rejected("An existing app_keys entry has an unknown format")
 
         for (code in settingsKeycodes) {
-            val target = parsed[code]
+            val target = parsed.allTargets[code]
             if (target != null) return Result.Rejected("Settings keycode $code is already mapped to app/action $target")
         }
         if (tvKeycode in existingSettings) {
@@ -47,13 +47,13 @@ object TclRemoteKeyConfig {
         }
 
         val tvTarget = liveTvPackage.value
-        val existingTvTarget = parsed[tvKeycode]
+        val existingTvTarget = parsed.allTargets[tvKeycode]
         if (existingTvTarget != null && existingTvTarget != tvTarget) {
             return Result.Rejected("TV keycode $tvKeycode is already mapped to $existingTvTarget")
         }
 
         val settings = (existingSettings + settingsKeycodes).distinct()
-        val keys = if (existingTvTarget == null) appEntries + "$tvKeycode:$tvTarget" else appEntries
+        val keys = if (parsed.directTargets[tvKeycode] == null) appEntries + "$tvKeycode:$tvTarget" else appEntries
         return Result.Ready(doc.copy(settingsKeyKeycodes = settings, appKeys = keys))
     }
 
@@ -63,12 +63,20 @@ object TclRemoteKeyConfig {
      * Symbolic names and malformed entries are rejected: without Android KeyEvent resolution here,
      * silently assuming they are unrelated could overwrite a physical button mapping.
      */
-    private fun parseKeycodeEntries(entries: List<String>): Map<Int, String>? {
-        val result = linkedMapOf<Int, String>()
+    private data class ParsedAppKeys(
+        val allTargets: Map<Int, String>,
+        val directTargets: Map<Int, String>,
+    )
+
+    private fun parseKeycodeEntries(entries: List<String>): ParsedAppKeys? {
+        val all = linkedMapOf<Int, String>()
+        val direct = linkedMapOf<Int, String>()
         for (raw in entries) {
             var entry = raw.trim()
             if (entry.isEmpty()) return null
+            var prefixed = false
             while (entry.startsWith("hold:") || entry.startsWith("front:")) {
+                prefixed = true
                 entry = entry.substringAfter(':').trim()
             }
             if (entry.startsWith("scan:")) {
@@ -81,10 +89,15 @@ object TclRemoteKeyConfig {
             val code = entry.substring(0, separator).trim().toIntOrNull() ?: return null
             val target = entry.substring(separator + 1).trim()
             if (code <= 0 || target.isEmpty()) return null
-            val previous = result[code]
+            val previous = all[code]
             if (previous != null && previous != target) return null
-            result[code] = target
+            all[code] = target
+            if (!prefixed) {
+                val directPrevious = direct[code]
+                if (directPrevious != null && directPrevious != target) return null
+                direct[code] = target
+            }
         }
-        return result
+        return ParsedAppKeys(all, direct)
     }
 }
