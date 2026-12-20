@@ -91,3 +91,9 @@ Phase 3: enable only exact model/firmware profiles with physical test evidence a
 ## Decision requested
 
 Approve or reject this RFC through the project's Fable sign-off process before changing planner behavior or the frozen launcher interface.
+
+## Volume-repeat workaround check (pinned launcher evidence)
+
+The pinned launcher has `consume_volume_keys` / `VolumeKeys`, but it is not a workaround for the G08/G09 Android 12 repeat loss. The device report `tcl-55p71b-g09-key-repeat.md` traces volume handling through Android's accessibility keyboard interceptor and TV window policy: the policy applies the first volume step and consumes the key before it reaches the accessibility service or the input dispatcher repeat state. The same report records that `consume_volume_keys=true` did not restore repeat on a TCL G08. Therefore the planner must not automatically enable that option or describe it as a fix.
+
+For affected firmware the known choices remain a product trade-off: keep the stock Google TV launcher and its remote routing, keep the replacement launcher and accept one-step-per-press volume, or leave key-filter helpers disabled and retain native volume repeat. A future OS/vendor-specific workaround needs independent measured evidence; app-side repeat synthesis cannot recover an event the framework never delivers.
