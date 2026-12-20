@@ -94,6 +94,37 @@ class TclRemoteKeyConfigTest {
         }
     }
 
+    @Test fun distinctHoldAndFrontTargetsMayShareTheTapKeycode() {
+        val original = LauncherConfigDoc(
+            appKeys = listOf(
+                "4001:com.tcl.tv",
+                "hold:4001:com.example.longpress",
+                "front:4001:com.example.alternate",
+            ),
+        )
+        val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+        assertEquals(original, result.doc)
+    }
+
+    @Test fun holdAndFrontTargetsStillConflictWithTheSettingsKey() {
+        for (entry in listOf("hold:83:com.example.app", "front:83:com.example.app")) {
+            assertIs<TclRemoteKeyConfig.Result.Rejected>(
+                TclRemoteKeyConfig.merge(LauncherConfigDoc(appKeys = listOf(entry)), setOf(83), 4001, liveTv)
+            )
+        }
+    }
+
+    @Test fun nestedKeyPrefixesAreRejectedLikeTheLauncherParser() {
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(
+                LauncherConfigDoc(appKeys = listOf("hold:front:4001:com.example.app")),
+                setOf(83), 4001, liveTv,
+            )
+        )
+    }
+
     @Test fun identicalHoldMappingDoesNotReplaceTheTapMapping() {
         val original = LauncherConfigDoc(appKeys = listOf("hold:4001:com.tcl.tv"))
         val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
