@@ -44,11 +44,13 @@ class TclAccessibilityPolicyTest {
         )
     }
 
-    @Test fun refusesUnknownGlobalSettingValue() {
-        assertEquals(
-            TclAccessibilityPolicy.Decision.Refused(TclAccessibilityPolicy.Refusal.ACCESSIBILITY_STATE_UNKNOWN),
-            TclAccessibilityPolicy.enable(null, "maybe"),
-        )
+    @Test fun refusesUnknownOrUnsetGlobalSettingValue() {
+        for (unknown in listOf(null, "null", "", "maybe")) {
+            assertEquals(
+                TclAccessibilityPolicy.Decision.Refused(TclAccessibilityPolicy.Refusal.ACCESSIBILITY_STATE_UNKNOWN),
+                TclAccessibilityPolicy.enable(null, unknown),
+            )
+        }
     }
 
     @Test fun recognizesFullClassAndShortClassForms() {
