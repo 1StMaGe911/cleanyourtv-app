@@ -264,3 +264,12 @@ The final policy is stricter than merely requiring the global switch to be on: t
 The planner audit found that the current snapshot path already pulls the launcher config as raw bytes into Snapshot.launcherOverlay. The look planner records those bytes in Prior.overlay when the launcher overlay is present, and both PlanStore and JournalJson serialize that field (Base64). This means a future transaction can reuse the existing captured bytes as its durable rollback source rather than inventing a second read path.
 
 There is an important boundary: the ordinary theme operation still does not consume Prior.overlay during inverse generation. PushAsset's inverse only removes a file that was absent before the push; for a pre-existing file it returns no inverse. Capturing the backup therefore does not make the current write safe. The proposed transaction RFC defines the missing guarded write/restore contract and the required operation-model approval.
+
+
+## Settings scancode precedence in the pinned HomeKeyService
+
+A final source-order audit of the pinned launcher found that `HomeKeyService.onKeyEvent()` sends an event through `appScancodes` / `frontAppScancodes` / `holdAppScancodes` before it calls `isSettingsKey()`. The source comment describes scancode entries as more specific, and the actual order confirms that a matching `app_keys` scancode can consume the physical Settings button before Settings-key handling. This is a real collision surface even when the Settings keycode itself is correctly configured.
+
+The phase-one pure merge now accepts the exact Settings scancodes compiled into the launcher build and rejects any matching direct, `hold:`, or `front:` scancode entry in `app_keys`. Unrelated scancodes remain preserved. The set must come from the exact launcher build/profile: `settings_key_scancodes` is a launcher resource, not a theme-overlay field, so this helper neither writes nor changes it. If the Settings scancode is unknown, the profile cannot claim this collision check is complete; do not activate that mapping.
+
+This is still a pure merge policy, not production activation. No live TV config is written by this change.
