@@ -1,0 +1,77 @@
+# TCL remote-key remapping: implementation research
+
+Status: research only; no TV key remapping is enabled by this note.
+
+## Findings
+
+The bundled launcher already has the primitives needed to remap remote buttons:
+
+- `HomeKeyService` reads `settings_key_keycodes` and `app_keys`.
+- `InputKeyService` reads `app_keys` before its built-in handling of `KEYCODE_TV` and
+  `KEYCODE_TV_INPUT`. Therefore an explicit `app_keys` entry wins over its default input-switcher action.
+- `RemoteKeys` accepts package targets and `guide:<package>` targets.
+- `LiveTvKeys.pick(profile, packages, off)` chooses the profile's Live TV package first, then a known
+  installed and enabled Live TV package.
+
+No extra helper APK is required. The missing production work is safely enabling and managing the
+launcher accessibility key service from the planner, and writing the model-appropriate key map.
+
+## Verified TCL examples in upstream launcher research
+
+The following values are observed on specific physical remotes, not universal Android key codes:
+
+| TCL family / example | Settings | TV / Guide button | Notes |
+|---|---:|---:|---|
+| G09 (55P7L / 50P7K examples) | 83 | 4001 | TV button routes to Live TV; some remotes also emit Guide |
+| G10 (55P7K / 55C655) | 83 | 4001 | TCL Channel is a separate key, 4020 |
+| G08 (55A300W) | 83 (65A300W variant: 4077) | 4001 | 4001 can open Live TV or its guide |
+| G08/G10/G09 examples | usually 83 | 4001 | App-button codes vary by remote |
+
+Sources:
+- https://github.com/Gathin23/cleanyourtv/tree/2dddc26058c59f5b308a4064d20b17be1346b105/examples/tcl-g09-google-tv
+- https://github.com/Gathin23/cleanyourtv/tree/2dddc26058c59f5b308a4064d20b17be1346b105/examples/tcl-55p7k
+- https://github.com/Gathin23/cleanyourtv/tree/2dddc26058c59f5b308a4064d20b17be1346b105/examples/tcl-55a300w
+
+Important distinction: 4020 is documented as the TCL Channel / quick-menu key on some remotes,
+not as a universal TV/CN key. It must not be used as the TV button mapping by default.
+
+## Known platform trade-off
+
+On multiple TCL Android 12 devices, binding any accessibility service with
+`FLAG_REQUEST_FILTER_KEY_EVENTS` caused held Volume Up/Down to advance one step per press rather
+than repeat. This was observed with `HomeKeyService` alone and with `InputKeyService` alone.
+The launcher config's `key_filter=false` avoids filtering but also disables remote-key remapping.
+
+The feature must therefore expose or clearly disclose this trade-off, and must not silently enable
+key filtering for every TCL TV. A newer upstream note documents a partial `volume_pauses_filter`
+workaround on some firmware, but it is not part of this fork's pinned launcher revision.
+
+Source:
+https://github.com/Gathin23/cleanyourtv/blob/2dddc26058c59f5b308a4064d20b17be1346b105/docs/devices/tcl-55p71b-g09-key-repeat.md
+
+## Required implementation before enabling
+
+1. Add a dedicated TCL key-remapping RFC; do not reuse the Haier Home-helper flow. The current
+   `HomeHelper` has different semantics, is profile-gated, and intentionally sets `key_filter=false`.
+2. Keep the rule limited to Android/Google TV TCL. Explicitly exclude TCL China firmware
+   (`TclChina`) and all non-TCL manufacturers.
+3. Resolve the Live TV package with `LiveTvKeys.pick`; only add the TV-key mapping when a usable
+   Live TV package exists.
+4. Preserve existing `app_keys` entries and unknown config keys. Do not overwrite Netflix,
+   YouTube, or owner-defined mappings.
+5. Add the key service to the secure accessibility list with compare-and-set semantics; preserve
+   every existing service. Only switch accessibility on when doing so cannot bind unrelated
+   services. Provide a reversible Manage/Undo path.
+6. Treat key codes as model/remote data. Use 4001 and 83 only as a documented starting map for
+   supported TCL families, not as a claim that every TCL remote sends those codes.
+7. Add planner, config-codec, rollback, and flow tests before enabling the behavior in a release.
+
+## Current limitation
+
+The Clean Your TV fork pins launcher submodule commit
+`71ce7ec8b0750266e5e7059091f7c691aa139928`, whose upstream launcher source is older than the
+research examples above. The fork's current `TclGoogleTv` logic only warns about remote buttons;
+it does not enable a key service or write remapping entries. The production release workflow also
+does not opt into the test-only Home-helper build.
+
+No TV was modified and no remapping behavior was committed as enabled by this research.
