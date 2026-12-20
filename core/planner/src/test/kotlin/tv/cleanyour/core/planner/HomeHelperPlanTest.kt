@@ -97,6 +97,12 @@ class HomeHelperPlanTest {
         assertTrue(p.summary.homeScreenPossible)
     }
 
+    @Test fun helperProfileGateIsSharedWithSetupEligibility() {
+        assertTrue(HomeHelper.supportsProfile("aqua-matrixtv-ee-50"))
+        assertTrue(!HomeHelper.supportsProfile(PlannerFixtures.profile().id))
+        assertTrue(!HomeHelper.supportsProfile(null))
+    }
+
     @Test fun anotherProfileCannotUseTheHaierHomeHelper() {
         val reasons = refusedWith(planner().plan(helperSetup(profile = PlannerFixtures.profile()), snapshot(), facts, emptyList()))
         assertEquals(
