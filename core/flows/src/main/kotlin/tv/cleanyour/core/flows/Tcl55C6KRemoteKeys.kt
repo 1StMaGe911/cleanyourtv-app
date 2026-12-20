@@ -7,21 +7,29 @@ import tv.cleanyour.core.planner.TclGoogleTv
 import tv.cleanyour.core.spec.LauncherConfigDoc
 
 /**
- * Remote profile for the TCL 55C6K G08 Google TV.
+ * Remote key profiles for the two TCL Android 14 families in this fix.
  *
- * The G08 TCL examples use KEYCODE_NOTIFICATION (83) for the gear button, while the
- * 55C6K G08 field report identifies the TV/CH key as vendor keycode 4001. The launcher
- * already handles KEYCODE_SETTINGS (176) without configuration; this adds the G08
- * notification-key variant and maps the TV key to the installed TCL Live TV app.
+ * Android does not report the retail model in ro.product.model on these sets:
+ * the 55C6K reports "Smart TV Pro" (G08), and the 32S4K reports "Smart TV" (G13).
+ * Match the board/product fingerprint and the installed Live TV package instead
+ * of looking for "55C6K" in DeviceFacts.model.
  *
- * Deliberately model-scoped: these vendor codes are not assumed for every TCL remote.
+ * Both remotes use keycode 83 for Settings and the TV/guide keycode 4001.
+ * Their Live TV applications differ: com.tcl.tv on G08 and MediaTek's
+ * com.mediatek.wwtv.tvcenter on G13.
  */
 internal object Tcl55C6KRemoteKeys {
-    private const val MODEL = "55C6K"
-    private const val DEVICE = "G08"
     private const val SETTINGS_KEYCODE = 83
     private const val TV_KEYCODE = 4001
+    private const val G08_FINGERPRINT = "TCL/G08_4K_GB/G08:14/UTT2.250416.001"
+    private const val G13_FINGERPRINT = "TCL/G13_2K_GB/G13:14/"
     private const val TCL_LIVE_TV = "com.tcl.tv"
+    private const val MEDIATEK_LIVE_TV = "com.mediatek.wwtv.tvcenter"
+
+    private enum class RemoteProfile(val liveTv: String) {
+        G08(TCL_LIVE_TV),
+        G13(MEDIATEK_LIVE_TV),
+    }
 
     fun apply(
         doc: LauncherConfigDoc,
@@ -29,11 +37,11 @@ internal object Tcl55C6KRemoteKeys {
         snapshot: Snapshot,
         liveTv: PackageName?,
     ): LauncherConfigDoc {
+        val profile = profileOf(facts) ?: return doc
         if (!facts.hasGms ||
-            !facts.model.contains(MODEL, ignoreCase = true) ||
-            !facts.device.equals(DEVICE, ignoreCase = true) ||
+            facts.sdk != 34 ||
             !TclGoogleTv.applies(facts, snapshot) ||
-            liveTv?.value != TCL_LIVE_TV
+            liveTv?.value != profile.liveTv
         ) return doc
 
         val entries = doc.appKeys.orEmpty()
@@ -48,11 +56,25 @@ internal object Tcl55C6KRemoteKeys {
             if (text.startsWith("hold:") || text.startsWith("front:") || text.startsWith("scan:")) null
             else appKeyCode(text)?.let { code -> if (code == TV_KEYCODE) text.substringAfter(':', "") else null }
         }
-        if (existingTap != null && existingTap != TCL_LIVE_TV) return doc
+        if (existingTap != null && existingTap != profile.liveTv) return doc
 
         val settings = (doc.settingsKeyKeycodes.orEmpty() + SETTINGS_KEYCODE).distinct()
-        val appKeys = if (existingTap == null) entries + "$TV_KEYCODE:$TCL_LIVE_TV" else entries
+        val appKeys = if (existingTap == null) entries + "$TV_KEYCODE:${profile.liveTv}" else entries
         return doc.copy(settingsKeyKeycodes = settings, appKeys = appKeys)
+    }
+
+    private fun profileOf(facts: DeviceFacts): RemoteProfile? {
+        if (!facts.brand.equals("TCL", ignoreCase = true) &&
+            !facts.manufacturer.equals("TCL", ignoreCase = true)
+        ) return null
+
+        return when {
+            facts.device.equals("G08", ignoreCase = true) &&
+                facts.fingerprint.startsWith(G08_FINGERPRINT, ignoreCase = true) -> RemoteProfile.G08
+            facts.device.equals("G13", ignoreCase = true) &&
+                facts.fingerprint.startsWith(G13_FINGERPRINT, ignoreCase = true) -> RemoteProfile.G13
+            else -> null
+        }
     }
 
     private fun appKeyCode(raw: String): Int? {
