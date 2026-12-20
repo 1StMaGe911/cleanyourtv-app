@@ -228,3 +228,25 @@ Therefore the existing `AccessibilityAdd` / `AccessibilityRemove` and `PushAsset
 The initial pure policy prototype modeled the list that a future automatic append would produce. After auditing the actual shell template, that activation path was tightened: `TclAccessibilityPolicy.enable` now accepts only an already-listed `HomeKeyService` with global accessibility already enabled. If the service is absent, it refuses with `MANUAL_ACCESSIBILITY_REQUIRED`; it never asks the planner to append the service or switch the global flag on. The user must enable the service in Android Accessibility settings.
 
 The ownership-aware rollback arithmetic is retained only as a pure research model. It must not be executed against Settings until a platform-supported transaction boundary eliminates the check-then-write race. This supersedes the earlier description of the prototype as a candidate for an automatic service-list append.
+
+
+## Typed operation proposal and concurrency boundary (design only)
+
+The operation vocabulary in `:core:model` and `:core:ops` is explicitly frozen. The source comments require a one-paragraph RFC and Fable sign-off before changing it. No new `Op` has been added by this branch. The following is the proposed narrow extension, not an implementation commitment:
+
+1. **Conditional secure-setting write.** A typed operation restricted to `SettingKey.ACCESSIBILITY_ENABLED` carries an expected old value and a replacement value. Its renderer must read the secure setting, refuse on mismatch, write the replacement, and read it back. The journal must retain expected, written and prior values. Undo must use the same operation in reverse (expected = the value written by this run; replacement = the prior value), never a plain `SettingsPut`.
+2. **Conditional overlay replacement.** A typed operation carries the config path, expected current digest (including an explicit absent-file state), the proposed blob/digest, and a durable backup reference for the exact prior bytes. It stages the proposed bytes before touching the live file, checks the live digest immediately before replacement, writes via the selected route, and verifies the written digest. Undo checks that the live digest still equals this run's written digest before restoring the backup or removing a newly-created file.
+3. **Write-ahead ownership.** The journal must record enough information before the TV-side mutation to recover after process death: old state, intended new state, backup identity and operation phase. A backup must be content-addressed, durable and retained until a terminal journal record; a digest alone cannot restore bytes.
+4. **Conflict semantics.** A mismatch before a write is a conflict and must stop activation. A mismatch during undo must preserve the newer TV state and report that rollback was blocked; it must not retry with a stale snapshot. A process restart must resume or reconcile the same transaction, not construct a fresh inverse from incomplete state.
+
+### Important limitation: shell-level compare is not a true atomic CAS
+
+Android's shell settings commands and the launcher's current ThemeProvider interface do not expose a transactional compare-and-swap primitive. A single typed shell invocation can reduce the race window by performing read, compare, write and read-back in one process, but another privileged writer can still race between compare and write. The same limitation applies to a file digest check followed by a provider write. Therefore the proposed operations can provide guarded, conflict-aware best-effort semantics, not a mathematical guarantee against every concurrent writer.
+
+Production activation must not be described as fully atomic unless a TV-side provider/agent API with real serialization or CAS is introduced and verified. If that cannot be provided, the feature must either remain opt-in with a clearly stated concurrency limitation and conservative recovery, or remain unimplemented. This is especially important for global accessibility state, which affects every accessibility service, not just this launcher.
+
+### Existing journal and recovery implications
+
+The write-ahead journal already forces each record to disk before append returns, and each `Begin` stores the operation plus `Prior`. However, `Prior.overlay` is a byte array field in the model and the current operation flow does not populate it for `PushAsset`; it is not evidence that config backups are currently retained. A future design must choose and test one durable representation (journal-embedded bounded bytes or a content-addressed backup store with explicit retention/recovery). It must also define how an interrupted operation is reconciled when the TV write succeeded but the phone crashed before appending `Done`.
+
+No planner wiring, operation vocabulary change, or TV-side write has been made as part of this design note.
