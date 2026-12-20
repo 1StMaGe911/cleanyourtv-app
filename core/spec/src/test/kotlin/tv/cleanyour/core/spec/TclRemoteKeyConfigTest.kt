@@ -23,7 +23,7 @@ class TclRemoteKeyConfigTest {
             result.doc.appKeys,
         )
         assertEquals(5, result.doc.columns)
-        assertEquals(original.appKeys, original.appKeys)
+        assertEquals(listOf("4062:com.netflix.ninja", "scan:472:com.example.app"), original.appKeys)
     }
 
     @Test fun identicalExistingMappingsAreIdempotent() {
@@ -42,7 +42,7 @@ class TclRemoteKeyConfigTest {
         val result = assertIs<TclRemoteKeyConfig.Result.Rejected>(
             TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
         )
-        assertEquals(original, original.copy())
+        assertEquals(listOf("4001:com.netflix.ninja"), original.appKeys)
         assertEquals("TV keycode 4001 is already mapped to com.netflix.ninja", result.reason)
     }
 
