@@ -72,6 +72,41 @@ class TclAccessibilityPolicyTest {
         )
     }
 
+
+    @Test fun rollbackRestoresOnlyTheExactListWrittenByThisTransaction() {
+        val written = reader + ":" + service.flat
+        assertEquals(
+            TclAccessibilityPolicy.Rollback.Ready(written, reader),
+            TclAccessibilityPolicy.rollbackServiceList(reader, written, written),
+        )
+        assertEquals(
+            TclAccessibilityPolicy.Rollback.Ready(service.flat, null),
+            TclAccessibilityPolicy.rollbackServiceList(null, service.flat, service.flat),
+        )
+    }
+
+    @Test fun rollbackRefusesToOverwriteAListChangedByTheUser() {
+        val written = reader + ":" + service.flat
+        assertEquals(
+            TclAccessibilityPolicy.Rollback.Conflict,
+            TclAccessibilityPolicy.rollbackServiceList(reader, written, written + ":com.vendor.voice/.Assist"),
+        )
+    }
+
+    @Test fun rollbackDoesNotRemoveAServiceThatWasAlreadyPresent() {
+        assertEquals(
+            TclAccessibilityPolicy.Rollback.NotOwned,
+            TclAccessibilityPolicy.rollbackServiceList(service.flat, service.flat, service.flat),
+        )
+    }
+
+    @Test fun rollbackRejectsAWrittenListThatDoesNotMatchTheOriginalAppend() {
+        assertEquals(
+            TclAccessibilityPolicy.Rollback.Conflict,
+            TclAccessibilityPolicy.rollbackServiceList(reader, service.flat, service.flat),
+        )
+    }
+
     @Test fun recognizesFullClassAndShortClassForms() {
         val full = Component(PackageName("com.example.launcher"), ".HomeKeyService")
         val list = "com.example.launcher/com.example.launcher.HomeKeyService"
