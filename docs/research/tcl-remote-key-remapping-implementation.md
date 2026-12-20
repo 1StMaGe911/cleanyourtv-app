@@ -250,3 +250,28 @@ Production activation must not be described as fully atomic unless a TV-side pro
 The write-ahead journal already forces each record to disk before append returns, and each `Begin` stores the operation plus `Prior`. However, `Prior.overlay` is a byte array field in the model and the current operation flow does not populate it for `PushAsset`; it is not evidence that config backups are currently retained. A future design must choose and test one durable representation (journal-embedded bounded bytes or a content-addressed backup store with explicit retention/recovery). It must also define how an interrupted operation is reconciled when the TV write succeeded but the phone crashed before appending `Done`.
 
 No planner wiring, operation vocabulary change, or TV-side write has been made as part of this design note.
+
+
+## Pure global accessibility ownership policy prototype (not wired into plans)
+
+A third planner-local policy, `TclAccessibilitySettingPolicy`, now describes when a future transaction may restore the global `accessibility_enabled` value:
+
+- It restores only when the transaction recorded that it wrote `1`, the prior value was explicitly `0` or unset, and the current value is still `1`.
+- It never turns off accessibility that was already on before activation.
+- It leaves accessibility enabled if any valid accessibility service remains in the service list after our service is removed.
+- Unknown values, malformed service lists and a changed global value are conflicts.
+
+Seven JVM tests cover explicit-off restoration, restoring an unset prior value, pre-existing enabled state, unrelated remaining services, user changes, malformed state and lack of transaction ownership.
+
+This is a policy model, not an executor guarantee. Android's ordinary `settings get` followed by `settings put/delete` is not a provider-level atomic compare-and-set. A future typed operation can narrow the race by reading and validating immediately before writing, but must document the residual race unless the platform exposes a genuine atomic primitive. It must not be marketed as fully atomic merely because the operation is represented by one planner step.
+
+### Combined rollback order
+
+The eventual TCL disable/rollback sequence must be ownership-aware and ordered:
+
+1. Re-read the current config digest and restore/remove `config.json` only if it still matches the transaction's written digest; use the durable exact-byte backup, not a reconstructed JSON document.
+2. Re-read the accessibility service list and remove only our service with an expected-value guard; preserve all other entries and their order.
+3. Re-read the global accessibility flag and service list. Restore the prior global flag only if this transaction changed it, the current flag still equals the written value, and no other enabled service remains.
+4. Verify each resulting value and record conflicts without overwriting user changes.
+
+A crash between any two steps must be recoverable from a durable transaction record. If the current state cannot prove ownership, leave it unchanged and report a conflict. All three policy objects are prototypes only; none is wired into the production planner or engine.
