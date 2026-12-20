@@ -70,6 +70,36 @@ internal object TclAccessibilityPolicy {
         )
     }
 
+
+    sealed interface Rollback {
+        data class Ready(val expectedCurrentList: String, val restoredList: String?) : Rollback
+        data object NotOwned : Rollback
+        data object Conflict : Rollback
+    }
+
+    /**
+     * Computes a CAS removal only when this transaction appended the service and the TV's
+     * current list is still exactly the value written by that transaction.
+     */
+    fun rollbackServiceList(
+        priorList: String?,
+        writtenList: String,
+        currentList: String?,
+        service: Component = HelperLines.SERVICE,
+    ): Rollback {
+        val prior = priorList?.takeIf { it.isNotEmpty() && it != "null" }
+        val written = writtenList.takeIf { it.isNotEmpty() && it != "null" } ?: return Rollback.Conflict
+        val current = currentList?.takeIf { it.isNotEmpty() && it != "null" }
+
+        if (prior != null && !COMPONENT_LIST_RE.matches(prior)) return Rollback.Conflict
+        if (!COMPONENT_LIST_RE.matches(written) || !HelperLines.listed(written, service)) return Rollback.Conflict
+        if (prior?.let { HelperLines.listed(it, service) } == true) return Rollback.NotOwned
+        if (HelperLines.appended(prior, service) != written) return Rollback.Conflict
+        if (current != written) return Rollback.Conflict
+
+        return Rollback.Ready(expectedCurrentList = written, restoredList = prior)
+    }
+
     // Global accessibility restoration is deliberately absent: SettingsPut has no compare-and-set
     // contract. A future transaction needs a typed conditional operation before it can switch this off.
 }
