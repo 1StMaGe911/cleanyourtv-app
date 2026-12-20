@@ -920,6 +920,9 @@ class SetupMachine(
     // launcher already Home, or a rule of HomeHelper.refusal (a home screen that is not Google's, S3, S4).
     private fun helperStock(snap: Snapshot, block: HomeBlock): Component? {
         if (!deps.homeHelper) return null
+        // Match the planner gate here as well: never show a choice that will be refused only after planning.
+        val profileId = (resolution as? ProfileResolution.Exact)?.profile?.id
+        if (!HomeHelper.supportsProfile(profileId)) return null
         if (block == HomeBlock.TV_REFUSES || block == HomeBlock.OLD_ANDROID || block == HomeBlock.HOME_CHANGED || block == HomeBlock.UNKNOWN_HOME) return null
         if (snap.home.resolved?.pkg == deps.launcherPin.bundled().pkg) return null
         val stocks = when (val r = resolution) {

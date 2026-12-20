@@ -34,6 +34,9 @@ import tv.cleanyour.core.spec.KnownLaunchers
 // the helper; the report says so), button mapping (app_keys).
 object HomeHelper {
     const val RESOURCE = "/tv/cleanyour/core/planner/home-helper"
+    const val SUPPORTED_PROFILE_ID = "aqua-matrixtv-ee-50"
+
+    fun supportsProfile(profileId: String?): Boolean = profileId == SUPPORTED_PROFILE_ID
     val BUILD_ON: Boolean by lazy { HomeHelper::class.java.getResource(RESOURCE) != null }
     val SERVICE: Component = HelperLines.SERVICE
 
