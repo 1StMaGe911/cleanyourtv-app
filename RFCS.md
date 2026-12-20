@@ -1,5 +1,9 @@
 # RFCs
 
+## RFC-TCL-REMOTE-KEYS: profile-gated TCL remote-key remapping
+
+Proposed, not implemented. See [docs/research/RFC-TCL-REMOTE-KEYS.md](docs/research/RFC-TCL-REMOTE-KEYS.md). The proposal uses the existing launcher config fields and `HomeKeyService`, limits mappings to verified international TCL model/remote profiles, resolves Live TV from installed/enabled packages, preserves unrelated accessibility services with compare-and-set, and requires rollback tests. It explicitly excludes TCL China/no-GMS and unknown remotes. Because key filtering breaks held volume repeat on some TCL firmware, there is no brand-wide enablement; exact model/firmware combinations need physical evidence. Fable sign-off is required before planner behavior or the frozen launcher interface changes. No APK behavior changes in this documentation update.
+
 ## RFC-CACHE-TRIM-1: guarded Android cache trimming
 
 Proposed, not implemented. See [docs/RFC-CACHE-TRIM-1.md](docs/RFC-CACHE-TRIM-1.md). AOSP Android 11 and 14 source confirms `pm trim-caches` takes a desired free-space threshold and calls Package Manager storage trimming; OEM device behavior and `/data` volume correspondence still require testing. The proposal uses before/after probes, strict failure handling, opt-in rollout, and explicit non-reversibility in Undo. It requires Fable sign-off before changing the frozen `:core:model` operation interface. No APK behavior changes in this documentation update.
