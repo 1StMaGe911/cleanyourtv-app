@@ -273,3 +273,42 @@ A final source-order audit of the pinned launcher found that `HomeKeyService.onK
 The phase-one pure merge now accepts the exact Settings scancodes compiled into the launcher build and rejects any matching direct, `hold:`, or `front:` scancode entry in `app_keys`. Unrelated scancodes remain preserved. The set must come from the exact launcher build/profile: `settings_key_scancodes` is a launcher resource, not a theme-overlay field, so this helper neither writes nor changes it. If the Settings scancode is unknown, the profile cannot claim this collision check is complete; do not activate that mapping.
 
 This is still a pure merge policy, not production activation. No live TV config is written by this change.
+
+
+
+## Pinned launcher overlay storage audit: migration is not a one-line directory change
+
+Audited the exact launcher submodule revision pinned by this fork, `b06ab21105c49900cb1ed76b24414dba1e21d0db` (not the upstream default branch).
+
+### What the pinned code actually does
+
+- `Config.dir(Context)` returns `Context.getExternalFilesDir(null)`. This is the live theme directory for `config.json`, `wallpaper.jpg`, and `wallpapers/`.
+- `Config.readOverlay()` reads the external `config.json` as authoritative when external storage is mounted. It serializes a normalized JSON copy into `Context.getFilesDir()/config.json`. If external storage is not mounted, it reads that private copy instead. If external storage is mounted and the external overlay is missing or invalid, it deletes the private copy and treats the overlay as absent.
+- That private file is therefore a boot-time fallback/cache, not an independent canonical config store. A migration must not silently promote a stale fallback copy over an absent or newer external overlay.
+- The private cache contains only the JSON overlay. Wallpaper assets and the wallpaper collection remain in the external theme directory.
+- `LauncherSettingsActivity.showWallpaperPicker()` reads the external wallpaper collection and `wallpaper.jpg` through `Config.dir()`. A storage migration must preserve those paths or deliberately redesign the asset store too.
+- `AndroidManifest.xml` sets `android:allowBackup="false"`; Android backup/restore is not a mechanism on which a migration can rely.
+- The launcher has an exported, permission-protected `ThemeProvider` that writes/deletes allowed theme files in the same external directory. Its current `openFile(..., "w")` uses create + truncate, not staged replacement or compare-and-swap.
+- The pinned `tools/theme.sh` and `tools/theme.ps1` remain additional writers: they delete the destination before `content write`, and fall back to direct shell `cp` if provider writing is unavailable. Reset and wallpaper collection cleanup also issue direct shell deletes.
+- Repository documentation and device examples instruct users to place `config.json` and wallpaper files under `/sdcard/Android/data/com.gathin.tvhome/files/`. Changing the canonical location requires a compatibility and documentation plan, not just changing `Config.dir()`.
+
+### Scope of the remaining writer/read-path audit
+
+Within the pinned launcher source, the only production writer of the private `filesDir/config.json` cache is `Config.readOverlay()` itself. The theme provider is the only launcher-side mutation interface for the external theme directory, while the two shipped host scripts deliberately bypass it in fallback and cleanup paths. The wallpaper picker is another reader of that external directory. The search also found multiple public device instructions and test fixtures that encode the external path.
+
+### Consequence for the proposed internal canonical config
+
+The existing private cache is useful migration material, but it is not safe to treat it as canonical without an explicit precedence rule. A safe migration must define, test, and journal at least these cases:
+
+1. Fresh install: no external overlay and no private cache.
+2. Upgrade with a valid external overlay and an older private cache: external bytes win.
+3. Upgrade with no external overlay and a private cache: do not promote the cache unless the migration can prove it represents the last authoritative mounted state.
+4. Invalid or oversized external overlay: preserve current fail-closed behavior; do not silently resurrect an old cache.
+5. External storage unavailable at boot: keep the current fallback behavior without making a stale copy authoritative later.
+6. Existing wallpaper and wallpaper-collection assets: retain their external paths and user-selected wallpaper choice, or migrate them as a separately designed asset transaction.
+7. Reset: remove the canonical overlay and update the migration marker atomically, without a shell-side pre-delete.
+8. Upgrade/reinstall and launcher package replacement: account for `allowBackup=false` and for the fact that app-specific storage is removed on uninstall.
+
+The old Android 8/9 transport constraint also remains unresolved: the pinned scripts document that the platform `content write` command is unavailable there, which is why they fall back to direct shell copying. Removing that fallback is necessary for a single writer boundary, but a replacement transport must be demonstrated on those supported API levels before the fallback can be deleted.
+
+**Decision:** do not implement a storage migration yet. The audit has identified the current read/write contract and compatibility surface, but has not established a safe migration/transport design across supported Android versions. Keep the existing external overlay behavior unchanged until that design and its tests exist.
