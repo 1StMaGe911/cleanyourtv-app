@@ -42,7 +42,7 @@ object TclRemoteKeyConfig {
             ?: return Result.Rejected("An existing app_keys entry has an unknown format")
 
         for (code in settingsKeycodes) {
-            val target = parsed.allTargets[code]
+            val target = parsed.anyTarget(code)
             if (target != null) return Result.Rejected("Settings keycode $code is already mapped to app/action $target")
         }
         if (tvKeycode in existingSettings) {
@@ -50,38 +50,49 @@ object TclRemoteKeyConfig {
         }
 
         val tvTarget = liveTvPackage.value
-        val existingTvTarget = parsed.allTargets[tvKeycode]
+        val existingTvTarget = parsed.directTargets[tvKeycode]
         if (existingTvTarget != null && existingTvTarget != tvTarget) {
             return Result.Rejected("TV keycode $tvKeycode is already mapped to $existingTvTarget")
         }
 
         val settings = (existingSettings + settingsKeycodes).distinct()
-        val keys = if (parsed.directTargets[tvKeycode] == null) appEntries + "$tvKeycode:$tvTarget" else appEntries
+        val keys = if (existingTvTarget == null) appEntries + "$tvKeycode:$tvTarget" else appEntries
         return Result.Ready(doc.copy(settingsKeyKeycodes = settings, appKeys = keys))
     }
 
     /**
-     * Returns numeric keycode -> target mappings. Scancode entries do not share the keycode
-     * namespace. hold:/front: variants do share it and therefore participate in conflict checks.
-     * Symbolic names and malformed entries are rejected: without Android KeyEvent resolution here,
-     * silently assuming they are unrelated could overwrite a physical button mapping.
+     * The launcher has independent maps for tap, hold and front-of-app actions. A hold/front
+     * target may intentionally differ from the tap target for the same keycode.
      */
     private data class ParsedAppKeys(
-        val allTargets: Map<Int, String>,
         val directTargets: Map<Int, String>,
-    )
+        val holdTargets: Map<Int, String>,
+        val frontTargets: Map<Int, String>,
+    ) {
+        fun anyTarget(code: Int): String? =
+            directTargets[code] ?: holdTargets[code] ?: frontTargets[code]
+    }
 
     private fun parseKeycodeEntries(entries: List<String>): ParsedAppKeys? {
-        val all = linkedMapOf<Int, String>()
         val direct = linkedMapOf<Int, String>()
+        val hold = linkedMapOf<Int, String>()
+        val front = linkedMapOf<Int, String>()
         for (raw in entries) {
             var entry = raw.trim()
             if (entry.isEmpty()) return null
-            var prefixed = false
-            while (entry.startsWith("hold:") || entry.startsWith("front:")) {
-                prefixed = true
-                entry = entry.substringAfter(':').trim()
+            val namespace = when {
+                entry.startsWith("hold:") -> {
+                    entry = entry.removePrefix("hold:").trim()
+                    hold
+                }
+                entry.startsWith("front:") -> {
+                    entry = entry.removePrefix("front:").trim()
+                    front
+                }
+                else -> direct
             }
+            // RemoteKeys strips at most one prefix; nested prefixes are ignored by that parser.
+            if (entry.startsWith("hold:") || entry.startsWith("front:")) return null
             if (entry.startsWith("scan:")) {
                 val parts = entry.split(':', limit = 3)
                 if (parts.size != 3 || parts[1].toIntOrNull()?.let { it in 1..999999 } != true || parts[2].isBlank()) return null
@@ -92,15 +103,10 @@ object TclRemoteKeyConfig {
             val code = entry.substring(0, separator).trim().toIntOrNull() ?: return null
             val target = entry.substring(separator + 1).trim()
             if (code !in 1..999999 || target.isEmpty()) return null
-            val previous = all[code]
+            val previous = namespace[code]
             if (previous != null && previous != target) return null
-            all[code] = target
-            if (!prefixed) {
-                val directPrevious = direct[code]
-                if (directPrevious != null && directPrevious != target) return null
-                direct[code] = target
-            }
+            namespace[code] = target
         }
-        return ParsedAppKeys(all, direct)
+        return ParsedAppKeys(direct, hold, front)
     }
 }
