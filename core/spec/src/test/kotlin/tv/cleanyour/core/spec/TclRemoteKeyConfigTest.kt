@@ -86,11 +86,12 @@ class TclRemoteKeyConfigTest {
         assertEquals(listOf("scan:561:com.example.app", "4001:com.tcl.tv"), result.doc.appKeys)
     }
 
-    @Test fun holdAndFrontEntriesParticipateInConflictChecks() {
+    @Test fun holdAndFrontEntriesDoNotBlockAddingTheTapMapping() {
         for (entry in listOf("hold:4001:com.example.app", "front:4001:com.example.app")) {
-            assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
                 TclRemoteKeyConfig.merge(LauncherConfigDoc(appKeys = listOf(entry)), setOf(83), 4001, liveTv)
             )
+            assertEquals(listOf(entry, "4001:com.tcl.tv"), result.doc.appKeys)
         }
     }
 
