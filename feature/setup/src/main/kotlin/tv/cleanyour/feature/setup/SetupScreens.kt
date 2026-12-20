@@ -574,6 +574,7 @@ internal fun ColumnScope.CustomiseContent(
         }
     }
     HomeHelperGroup(extras, actions)   // RFC-HELPER-1 (test build)
+    InputKeyHelperGroup(extras, actions)   // available across supported Android TV models
     Overline(stringResource(R.string.customise_group_afterwards), Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp))
     ListGroup {
         SwitchRow(
