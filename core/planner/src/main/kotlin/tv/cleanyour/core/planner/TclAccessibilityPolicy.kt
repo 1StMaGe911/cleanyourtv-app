@@ -36,7 +36,7 @@ internal object TclAccessibilityPolicy {
 
         val isOn = when (accessibilityEnabled) {
             "1" -> true
-            "0", null, "null", "" -> false
+            "0" -> false
             else -> return Decision.Refused(Refusal.ACCESSIBILITY_STATE_UNKNOWN)
         }
 
