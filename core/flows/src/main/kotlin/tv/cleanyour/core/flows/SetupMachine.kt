@@ -200,9 +200,6 @@ data class SetupExtras(
     // hold, the TV's own home screen is Google's), and the plan on screen uses it instead of the switch.
     val helperOffer: Boolean = false,
     val helperOn: Boolean = false,
-    // Available on every supported Android TV, independent of vendor/profile.
-    val inputKeyOffer: Boolean = false,
-    val inputKeyOn: Boolean = false,
     // 0.4.8 (Restarts): what this phone counted for the TV, and what the Done restart check's read said (HELD, FAILED,
     // or null before it); and (PLAN item 3) the TV's screenshot after Setup sent the look, "This is your TV now".
     val restarts: RestartTally? = null,
@@ -550,7 +547,6 @@ class SetupMachine(
             is SetupIntent.KeepDebuggingOn -> editDraft { it.copy(keepDebuggingOn = event.on) }
             is SetupIntent.ShowOnTv -> editDraft { it.copy(curtain = event.on) }
             is SetupIntent.HomeHelper -> if (deps.homeHelper) editDraft { it.copy(homeHelper = event.on) }
-            is SetupIntent.InputKeyService -> editDraft { it.copy(inputKeyService = event.on) }
             SetupIntent.MakeItClean -> if (after is SetupState.Found && !mutableExtras.value.starting) {
                 mutableExtras.update { it.copy(starting = true) }
                 scope.launch {
@@ -920,6 +916,9 @@ class SetupMachine(
     // launcher already Home, or a rule of HomeHelper.refusal (a home screen that is not Google's, S3, S4).
     private fun helperStock(snap: Snapshot, block: HomeBlock): Component? {
         if (!deps.homeHelper) return null
+        // Match the planner gate here as well: never show a choice that will be refused only after planning.
+        val profileId = (resolution as? ProfileResolution.Exact)?.profile?.id
+        if (!HomeHelper.supportsProfile(profileId)) return null
         if (block == HomeBlock.TV_REFUSES || block == HomeBlock.OLD_ANDROID || block == HomeBlock.HOME_CHANGED || block == HomeBlock.UNKNOWN_HOME) return null
         if (snap.home.resolved?.pkg == deps.launcherPin.bundled().pkg) return null
         val stocks = when (val r = resolution) {
@@ -971,14 +970,10 @@ class SetupMachine(
         val helperStock = helperStock(snap, block)
         val helper = helperStock != null && draft.homeHelper
         val possible = block == HomeBlock.NONE && !helper
-        // InputKeyService is available on every supported Android TV, not just a named profile.
-        // It can also be installed without taking over Home when this TV keeps its stock launcher.
-        val inputKeyOffer = snap.facts.sdk >= DefaultPlanner.TV_MIN_SDK && !snap.facts.installRefusal
-        val inputKey = inputKeyOffer && draft.inputKeyService
         val choices = Choices(
             kept = draft.kept, extraOff = draft.extraOff, dock = dock,
             theme = theme,
-            installLauncher = possible || helper || inputKey, takeover = possible, homeHelper = helper, inputKeyService = inputKey,
+            installLauncher = possible || helper, takeover = possible, homeHelper = helper,
             replaceLauncherSigner = installed?.signer?.let { it != launcher.signer } ?: false,
             keepDebuggingOn = draft.keepDebuggingOn,
             wizardWifi = wifi,
@@ -1008,7 +1003,7 @@ class SetupMachine(
         lookContext = LookContext(apps = lookApps, others = candidates.filter { it.pkg !in kept }, mine = mine, new = new, tv = tvLook, cards = cards,
             keyNames = keyNames, dockChosen = draft.dock != null)
         val sheet = mutableExtras.value.look?.let { drafts.refresh(it, lookContext) } ?: drafts.open(choice, lookContext)
-        val look = if (!possible && !helper && !inputKey) null else attempt { val (doc, w) = drafts.docOf(sheet, dock, cards, lookContext)
+        val look = if (!possible && !helper) null else attempt { val (doc, w) = drafts.docOf(sheet, dock, cards, lookContext)
             Look.encode(deps.encoder, deps.blobs, Tcl55C6KRemoteKeys.apply(LiveTvKeys.apply(if (helper) HomeHelperKeys.with(doc, helperStock!!.pkg) else doc, liveTv), deviceFacts ?: snap.facts, snap, liveTv), w) }
             .onFailure { deps.log.line("setup: the look could not be encoded, planned without it") }.getOrNull()
         // What Manage starts from once the run pushed it, saved as the Look sheet saves it, in the new
@@ -1054,7 +1049,6 @@ class SetupMachine(
                 mutableExtras.update {
                     it.copy(commands = commandsOf(r.plan), unknownModel = res !is ProfileResolution.Exact, homePossible = possible, homeBlock = block,
                         helperOffer = helperStock != null, helperOn = helper,
-                        inputKeyOffer = inputKeyOffer, inputKeyOn = inputKey,
                         noScreenLock = !deps.screenLock.available(), draft = draft, dock = dock.map { p -> AppChoice(p, label(p)) }, apps = apps,
                         dockColumns = columns, look = sheet, ownPicture = own, ownDim = saved?.dim ?: OwnPicture.DEFAULT_DIM,
                         newPicture = photo?.ref, newDim = photo?.dim ?: OwnPicture.DEFAULT_DIM, waiting = DockLayers.waiting(kept.size, columns),
