@@ -46,7 +46,6 @@ import tv.cleanyour.core.store.Clock
 import tv.cleanyour.core.store.IdGen
 
 private const val LERAN_YANDEX_PROFILE_ID = "leran-32sn4500"
-private const val HAIER_MATRIXTV_EE_HOME_HELPER_PROFILE_ID = "aqua-matrixtv-ee-50"
 private val YANDEX_HOME_PACKAGE = PackageName("com.yandex.tv.home")
 
 // The planner (PRODUCT-SPEC 5.8): pure, one plan per request, every op rendered through the one
@@ -340,7 +339,7 @@ class DefaultPlanner(
             val config = req.config
             // RFC-HELPER-1: the helper and the switch are two answers to one question, never both.
             if (choices.homeHelper && choices.takeover) { refuse(REASON_HELPER_AND_SWITCH); return }
-            if ((choices.takeover || choices.homeHelper || choices.inputKeyService) && config != null && (launcherSteps || installed(launcher.pkg))) {
+            if ((choices.takeover || choices.homeHelper) && config != null && (launcherSteps || installed(launcher.pkg))) {
                 val overlayGone = !installed(launcher.pkg) || replacesLauncher   // a fresh install, or the uninstall took its files
                 // RFC-THEME-1: the launcher the look reaches is the one this plan installs, else the one on the TV.
                 val version = if (launcherSteps) req.launcher.versionCode else state(launcher.pkg)?.versionCode
@@ -348,7 +347,6 @@ class DefaultPlanner(
             }
             if (choices.takeover) takeover(req.launcher, profile, stockLaunchers, launcherSteps, choices.wizardWifi)
             if (choices.homeHelper) helper(req.launcher, profile, stockLaunchers, launcherSteps, config)
-            if (choices.inputKeyService) inputKeyService(req.launcher, launcherSteps)
             homeSwitchRows()
             val curtain = req.curtain
             // RF-PROFILES-63 P1: the curtain is an app like the launcher (minSdk TV_MIN_SDK); below it there is none.
@@ -633,48 +631,6 @@ class DefaultPlanner(
             homeScreenPossible = true
         }
 
-        // Opt-in remote input-key helper. Unlike HomeKeyService this does not change HOME;
-        // it only appends InputKeyService to Android's accessibility list and enables accessibility
-        // when doing so cannot activate another listed service unexpectedly.
-        fun inputKeyService(artifact: LauncherArtifact, launcherInstalledByPlan: Boolean) {
-            if (snapshot.facts.sdk < TV_MIN_SDK) {
-                refuse("the remote buttons helper needs Android 8 or newer"); return
-            }
-            if (snapshot.facts.installRefusal) {
-                refuse("this TV refuses app installs"); return
-            }
-            val current = state(launcher.pkg)
-            if (!launcherInstalledByPlan && !(current != null && current.signer == artifact.signer)) {
-                refuse("the new home screen is not installed and the plan does not install it"); return
-            }
-            val service = Component(launcher.pkg, ".InputKeyService")
-            val list = accList?.takeUnless { it.isEmpty() || it == "null" }
-            if (list != null && !SettingKey.ENABLED_ACCESSIBILITY.valueShape.matches(list)) {
-                refuse("the TV's accessibility list is not in a form the app can change safely"); return
-            }
-            val listed = HelperLines.listed(list, service)
-            val others = HelperLines.others(list, service)
-            val needsOn = accOn != "1"
-            if (needsOn && others.isNotEmpty()) {
-                refuse("accessibility is off on the TV and another app's service is listed; switching it on would start that one too"); return
-            }
-            if (!listed) {
-                if (HelperLines.entries(list).size >= HelperLines.MAX_ENTRIES) {
-                    refuse("the TV's accessibility list is full"); return
-                }
-                val after = HelperLines.appended(list, service)
-                step(Op.AccessibilityAdd(list, service), Prior(settingValue = list), GROUP_INPUT_KEY,
-                    "Adding the remote buttons helper", FailurePolicy.STOP_AND_ROLLBACK)
-                accList = after
-            }
-            if (needsOn) {
-                step(Op.SettingsPut(SettingKey.ACCESSIBILITY_ENABLED, "1"),
-                    Prior(settingValue = snapshot.settings[SettingKey.ACCESSIBILITY_ENABLED]), GROUP_INPUT_KEY,
-                    "Switching on accessibility for the remote buttons helper", FailurePolicy.STOP_AND_ROLLBACK)
-                accOn = "1"
-            }
-        }
-
         // The Home button helper (RFC-HELPER-1, test build).
 
         // PLAN 4.3: after the look (which carries stock_home_redirect and key_filter false, and whose
@@ -685,7 +641,7 @@ class DefaultPlanner(
         // Step R takes our entry out again (and accessibility back off when it went on here). No
         // SetHome and no switch-off: HOME stays the TV's own, so no HOME watchdog is needed.
         fun helper(artifact: LauncherArtifact, profile: Profile?, stockLaunchers: List<Component>, launcherInstalledByPlan: Boolean, config: BlobRef?) {
-            if (profile?.id != HAIER_MATRIXTV_EE_HOME_HELPER_PROFILE_ID) {
+            if (!HomeHelper.supportsProfile(profile?.id)) {
                 refuse("the Home button helper is currently supported only by the Haier MatrixTV EE Android 14 profile")
                 return
             }
@@ -1125,7 +1081,6 @@ class DefaultPlanner(
         // RFC-HELPER-1 (test build): the Home button helper's guarded section and group.
         const val SECTION_HELPER = "home_helper"
         const val GROUP_HELPER = "helper"
-        const val GROUP_INPUT_KEY = "input_key_service"
         const val HELPER_BIND_SECONDS = 3
         const val HELPER_CHECK_SECONDS = 2
         const val NARRATION_HELPER_ON = "Switching on the Home button helper"
