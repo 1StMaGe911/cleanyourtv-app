@@ -971,10 +971,14 @@ class SetupMachine(
         val helperStock = helperStock(snap, block)
         val helper = helperStock != null && draft.homeHelper
         val possible = block == HomeBlock.NONE && !helper
+        // InputKeyService is available on every supported Android TV, not just a named profile.
+        // It can also be installed without taking over Home when this TV keeps its stock launcher.
+        val inputKeyOffer = snap.facts.sdk >= DefaultPlanner.TV_MIN_SDK && !snap.facts.installRefusal
+        val inputKey = inputKeyOffer && draft.inputKeyService
         val choices = Choices(
             kept = draft.kept, extraOff = draft.extraOff, dock = dock,
             theme = theme,
-            installLauncher = possible || helper, takeover = possible, homeHelper = helper,
+            installLauncher = possible || helper || inputKey, takeover = possible, homeHelper = helper, inputKeyService = inputKey,
             replaceLauncherSigner = installed?.signer?.let { it != launcher.signer } ?: false,
             keepDebuggingOn = draft.keepDebuggingOn,
             wizardWifi = wifi,
@@ -1004,7 +1008,7 @@ class SetupMachine(
         lookContext = LookContext(apps = lookApps, others = candidates.filter { it.pkg !in kept }, mine = mine, new = new, tv = tvLook, cards = cards,
             keyNames = keyNames, dockChosen = draft.dock != null)
         val sheet = mutableExtras.value.look?.let { drafts.refresh(it, lookContext) } ?: drafts.open(choice, lookContext)
-        val look = if (!possible && !helper) null else attempt { val (doc, w) = drafts.docOf(sheet, dock, cards, lookContext)
+        val look = if (!possible && !helper && !inputKey) null else attempt { val (doc, w) = drafts.docOf(sheet, dock, cards, lookContext)
             Look.encode(deps.encoder, deps.blobs, Tcl55C6KRemoteKeys.apply(LiveTvKeys.apply(if (helper) HomeHelperKeys.with(doc, helperStock!!.pkg) else doc, liveTv), deviceFacts ?: snap.facts, snap, liveTv), w) }
             .onFailure { deps.log.line("setup: the look could not be encoded, planned without it") }.getOrNull()
         // What Manage starts from once the run pushed it, saved as the Look sheet saves it, in the new
