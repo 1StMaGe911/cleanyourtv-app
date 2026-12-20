@@ -60,6 +60,12 @@ class TclRemoteKeyConfigTest {
         )
     }
 
+    @Test fun refusesAndroidSettingsKeyAsTheTvKeyEvenWhenNotExplicitlyListed() {
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(LauncherConfigDoc(), setOf(83), 176, liveTv)
+        )
+    }
+
     @Test fun refusesOverlappingOrInvalidCodes() {
         assertIs<TclRemoteKeyConfig.Result.Rejected>(
             TclRemoteKeyConfig.merge(LauncherConfigDoc(), setOf(4001), 4001, liveTv)
