@@ -158,6 +158,14 @@ class TclRemoteKeyConfigTest {
         )
     }
 
+    @Test fun rejectsSignedOrOverlongNumericAppKeySyntax() {
+        for (entry in listOf("+4001:com.example.app", "scan:+561:com.example.app", "scan:0000001:com.example.app")) {
+            assertIs<TclRemoteKeyConfig.Result.Rejected>(
+                TclRemoteKeyConfig.merge(LauncherConfigDoc(appKeys = listOf(entry)), setOf(83), 4001, liveTv)
+            )
+        }
+    }
+
     @Test fun refusesAppKeyCodesOutsideLaunchersSixDigitParser() {
         for (entry in listOf("1000000:com.example.app", "scan:1000000:com.example.app")) {
             assertIs<TclRemoteKeyConfig.Result.Rejected>(
