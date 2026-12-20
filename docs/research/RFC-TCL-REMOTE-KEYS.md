@@ -49,7 +49,7 @@ Consequently:
 
 ## Key-code policy
 
-- TV keycode 4001 is documented on several TCL G08/G09/G10 remotes, but is not universal.
+- TV keycode 4001 is documented on several TCL G08/G09/G10 remotes, but is not universal and its physical button label can differ. A newer single-session report for 55C6K G08 / Android 14 records 4001 on the CH control, not a dedicated TV/Guide button; see the research note. Do not assign semantics from the number alone.
 - Settings keycode 83 is common in examples; 4077 exists on a variant.
 - 4020 is a separate TCL Channel / quick-menu key on some remotes and must not be treated as the TV key.
 - Prefer verified model/remote profiles and scancodes. Never infer a keycode from the TCL brand alone.
