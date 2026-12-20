@@ -94,3 +94,8 @@ it does not enable a key service or write remapping entries. The production rele
 does not opt into the test-only Home-helper build.
 
 No TV was modified and no remapping behavior was committed as enabled by this research.
+
+
+## Settings scancode collision audit
+
+The pinned launcher dispatches configured app scancodes before calling `isSettingsKey()`. Therefore a matching `scan:`, `hold:scan:`, or `front:scan:` entry in `app_keys` can consume a physical Settings-button event before the Settings mapping is considered. The phase-one merge now takes the exact Settings scancode set from the bundled launcher profile and rejects collisions in all three namespaces. This set is build-time launcher resource data; the theme overlay cannot set it. Unknown Settings scancodes remain a reason not to activate a profile.
