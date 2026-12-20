@@ -299,3 +299,10 @@ For the global accessibility switch, the safer TCL design above avoids needing a
 
 
 The final policy is stricter than merely requiring the global switch to be on: the app does not append the service component either. Android's service-list read/compare/write is not atomic against Settings UI or other writers, so the app currently accepts only the already-active state. Otherwise it refuses and asks for manual enablement of the launcher's HomeKeyService in the TV's Accessibility settings. The service-list rollback function remains a pure ownership model for tests/research; it is not an executable operation.
+
+
+## Snapshot backup availability: exact bytes exist, guarded restore does not
+
+The planner audit found that the current snapshot path already pulls the launcher config as raw bytes into Snapshot.launcherOverlay. The look planner records those bytes in Prior.overlay when the launcher overlay is present, and both PlanStore and JournalJson serialize that field (Base64). This means a future transaction can reuse the existing captured bytes as its durable rollback source rather than inventing a second read path.
+
+There is an important boundary: the ordinary theme operation still does not consume Prior.overlay during inverse generation. PushAsset's inverse only removes a file that was absent before the push; for a pre-existing file it returns no inverse. Capturing the backup therefore does not make the current write safe. The proposed transaction RFC defines the missing guarded write/restore contract and the required operation-model approval.
