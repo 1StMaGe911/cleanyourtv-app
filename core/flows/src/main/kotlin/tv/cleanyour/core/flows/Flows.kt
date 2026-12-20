@@ -69,7 +69,8 @@ sealed interface SetupIntent { data object Start : SetupIntent; data class PickT
     data object Restart : SetupIntent; data object SaveRestoreNote : SetupIntent; data object AddCard : SetupIntent; data object Finish : SetupIntent
     data class StopAction(val action: tv.cleanyour.core.flows.StopAction) : SetupIntent; data object RejectIdentity : SetupIntent   // RFC-W8-1 (accepted)
     data class ShowOnTv(val on: Boolean) : SetupIntent   // RFC-CURTAIN-1: the Customise switch "Show the progress on the TV"
-    data class HomeHelper(val on: Boolean) : SetupIntent   // RFC-HELPER-1 (test build): the Customise switch "Home button helper", on only after its consent
+    data class HomeHelper(val on: Boolean) : SetupIntent   // RFC-HELPER-1: the Customise switch "Home button helper", on only after its consent
+    data class InputKeyService(val on: Boolean) : SetupIntent   // Opt-in remote buttons accessibility service
     // 0.4.8: Done after the restart check: "Tell us it worked" (the confirmation's preview), "Report a problem" after a
     // restart that failed (`title`: the line as shown), and "Not right? Send it again" under the TV's screenshot.
     data object TellUsItWorked : SetupIntent; data class ReportRestartFailed(val title: String) : SetupIntent; data object SendLookAgain : SetupIntent
