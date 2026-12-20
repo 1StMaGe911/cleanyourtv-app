@@ -37,7 +37,7 @@ internal object TclOverlayPolicy {
         if (!validDigestOrNull(priorDigest) || !validDigestOrNull(writtenDigest) || !validDigestOrNull(currentDigest)) {
             return Rollback.Conflict
         }
-        val written = writtenDigest ?: return Rollback.NotOwned
+        val written = writtenDigest ?: return Rollback.Conflict
         if (priorDigest == written) return Rollback.NotOwned
         if (currentDigest != written) return Rollback.Conflict
         return Rollback.Ready(expectedCurrentDigest = written, restoreDigest = priorDigest)
