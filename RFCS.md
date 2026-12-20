@@ -1,5 +1,9 @@
 # RFCs
 
+## RFC-TCL-TRANSACTION-OPS: transaction-safe TCL settings and overlay operations
+
+Proposed, not implemented. See [docs/research/RFC-TCL-TRANSACTION-OPS.md](docs/research/RFC-TCL-TRANSACTION-OPS.md). The proposal defines conditional ownership-aware updates for accessibility_enabled and config.json, including durable prior bytes, crash recovery and conflict refusal. Existing SettingsPut and PushAsset/inverse do not provide these guarantees. A truly atomic TV-side conditional primitive must be demonstrated; otherwise global accessibility changes remain manual. Fable sign-off is required before changing the frozen operation vocabulary or bundled launcher provider API. No production behavior changes in this proposal.
+
 ## RFC-TCL-REMOTE-KEYS: profile-gated TCL remote-key remapping
 
 Proposed, not implemented. See [docs/research/RFC-TCL-REMOTE-KEYS.md](docs/research/RFC-TCL-REMOTE-KEYS.md). The proposal uses the existing launcher config fields and `HomeKeyService`, limits mappings to verified international TCL model/remote profiles, resolves Live TV from installed/enabled packages, preserves unrelated accessibility services with compare-and-set, and requires rollback tests. It explicitly excludes TCL China/no-GMS and unknown remotes. Because key filtering breaks held volume repeat on some TCL firmware, there is no brand-wide enablement; exact model/firmware combinations need physical evidence. Fable sign-off is required before planner behavior or the frozen launcher interface changes. No APK behavior changes in this documentation update.
