@@ -7,14 +7,12 @@ Status: research only; no TV key remapping is enabled by this note.
 The bundled launcher already has the primitives needed to remap remote buttons:
 
 - `HomeKeyService` reads `settings_key_keycodes` and `app_keys`.
-- `InputKeyService` reads `app_keys` before its built-in handling of `KEYCODE_TV` and
-  `KEYCODE_TV_INPUT`. Therefore an explicit `app_keys` entry wins over its default input-switcher action.
+- `HomeKeyService` handles both Settings-key codes and `app_keys`; a second filtering service is not inherently needed for these mappings.
+- `InputKeyService` reads `app_keys` before its built-in handling of `KEYCODE_TV` and `KEYCODE_TV_INPUT`. Therefore an explicit `app_keys` entry wins over its default input-switcher action.
 - `RemoteKeys` accepts package targets and `guide:<package>` targets.
-- `LiveTvKeys.pick(profile, packages, off)` chooses the profile's Live TV package first, then a known
-  installed and enabled Live TV package.
+- `LiveTvKeys.pick(profile, packages, off)` chooses the profile's Live TV package first, then a known installed and enabled Live TV package.
 
-No extra helper APK is required. The missing production work is safely enabling and managing the
-launcher accessibility key service from the planner, and writing the model-appropriate key map.
+No extra helper APK is required. The missing production work is safely enabling and managing the launcher accessibility key service from the planner, and writing the model-appropriate key map.
 
 ## Verified TCL examples in upstream launcher research
 
@@ -32,8 +30,16 @@ Sources:
 - https://github.com/Gathin23/cleanyourtv/tree/2dddc26058c59f5b308a4064d20b17be1346b105/examples/tcl-55p7k
 - https://github.com/Gathin23/cleanyourtv/tree/2dddc26058c59f5b308a4064d20b17be1346b105/examples/tcl-55a300w
 
-Important distinction: 4020 is documented as the TCL Channel / quick-menu key on some remotes,
-not as a universal TV/CN key. It must not be used as the TV button mapping by default.
+Important distinction: 4020 is documented as the TCL Channel / quick-menu key on some remotes, not as a universal TV/CN key. It must not be used as the TV button mapping by default.
+
+### Live TV app versus program guide
+
+The launcher treats these targets differently:
+
+- `4001:com.tcl.tv` launches the Live TV application.
+- `4001:guide:com.tcl.tv` opens the Android TV programs directory (the app's program guide).
+
+The requested behavior is TV key → Live TV application, so the plain package target is the correct intended action when `com.tcl.tv` is installed and enabled. The guide target must not be substituted silently.
 
 ## Known platform trade-off
 
