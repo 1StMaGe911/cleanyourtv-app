@@ -29,6 +29,9 @@ object TclRemoteKeyConfig {
         if (settingsKeycodes.isEmpty() || settingsKeycodes.any { it <= 0 } || tvKeycode <= 0) {
             return Result.Rejected("Invalid remote keycode")
         }
+        if ((settingsKeycodes + tvKeycode).any { it in ConfigCodecImpl.NAVIGATION_KEYCODES }) {
+            return Result.Rejected("A remote navigation key cannot be reassigned")
+        }
         if (tvKeycode in settingsKeycodes) {
             return Result.Rejected("The TV keycode conflicts with the Settings key")
         }
@@ -81,14 +84,14 @@ object TclRemoteKeyConfig {
             }
             if (entry.startsWith("scan:")) {
                 val parts = entry.split(':', limit = 3)
-                if (parts.size != 3 || parts[1].toIntOrNull()?.let { it > 0 } != true || parts[2].isBlank()) return null
+                if (parts.size != 3 || parts[1].toIntOrNull()?.let { it in 1..999999 } != true || parts[2].isBlank()) return null
                 continue
             }
             val separator = entry.indexOf(':')
             if (separator <= 0 || separator == entry.lastIndex) return null
             val code = entry.substring(0, separator).trim().toIntOrNull() ?: return null
             val target = entry.substring(separator + 1).trim()
-            if (code <= 0 || target.isEmpty()) return null
+            if (code !in 1..999999 || target.isEmpty()) return null
             val previous = all[code]
             if (previous != null && previous != target) return null
             all[code] = target
