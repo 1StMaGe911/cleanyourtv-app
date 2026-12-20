@@ -193,3 +193,23 @@ A planner-local, side-effect-free `TclAccessibilityPolicy` now models the precon
 Nine unit tests cover empty/off, empty/on, preserving another reader, unsafe global enablement, already-listed states, malformed/full lists, unknown setting values and full component names. This is deliberately not connected to `DefaultPlanner`, creates no `Op`, writes no settings and changes no production behavior. It also intentionally has no global accessibility-off rollback: the current `SettingsPut` operation cannot conditionally restore that global flag.
 
 The policy prototype now also models ownership-aware service-list rollback. It produces a compare-and-set removal only when the transaction demonstrably appended the service to the exact prior list and the TV still has the exact list written by that transaction. If the user or another app has changed the list, it returns a conflict instead of overwriting the newer value; if the service was already present before activation, it returns `NotOwned` and will not remove it. Four more unit tests cover these cases. This still does not switch the global accessibility flag off and is not wired into execution.
+
+
+## Pure overlay ownership policy prototype (not wired into plans)
+
+A second planner-local policy, `TclOverlayPolicy`, now models the digest ownership rules for a future TCL config transaction:
+
+- Activation is allowed only when the live digest still equals the digest observed by the plan. The decision records both the expected current digest and the digest the transaction intends to write.
+- An absent file is represented explicitly by a null prior digest; it is not confused with an empty file.
+- Rollback is allowed only when the live digest still equals the digest written by this transaction. It then requests restoration of the recorded prior digest, or removal when the prior file was absent.
+- A missing written digest means the transaction cannot prove ownership; a concurrent edit or malformed digest is a conflict, not permission to overwrite.
+
+Nine JVM tests cover matching and stale activation snapshots, initially absent config, idempotency, malformed digests, restoring an existing file, removing a transaction-created file, concurrent edits and missing ownership data.
+
+This is a pure policy prototype only. A digest is not a backup: before production use, the engine must persist the exact prior bytes (or a durable content-addressed backup reference) and the operation journal must bind that backup to the expected prior and written digests. The TV-side write must compare the live digest immediately before replacement and verify the resulting digest. The current `PushAsset` renderer does not implement that compare-and-set protocol, and the current generic inverse does not restore an existing file.
+
+### Additional executor audit: generic settings undo is not a conditional restore
+
+The engine records a prior settings value and performs a staleness check before remaining plan steps, but the generic inverse for `SettingsPut` is another ordinary `SettingsPut`. Its renderer writes the prior value and verifies the read-back; it does not compare the live value with the value this transaction wrote. Therefore the existing inverse cannot safely restore `accessibility_enabled` after a concurrent user or service change. The TCL transaction needs a narrowly typed conditional setting operation with durable expected/written/prior values, conflict reporting and crash-recovery semantics. It must not use a plain `SettingsPut(..., "0")` as a cleanup shortcut.
+
+The overlay and global-setting policies in this document remain disconnected from production plans. They do not activate accessibility, alter `config.json`, or enable TCL remapping.
