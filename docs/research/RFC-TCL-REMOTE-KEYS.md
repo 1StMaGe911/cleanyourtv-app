@@ -104,3 +104,19 @@ For affected firmware the known choices remain a product trade-off: keep the sto
 A source audit of the fork's current planner confirms that `Op.AccessibilityAdd` and `Op.AccessibilityRemove` are implemented by `ShellRenderer` as compare-and-set list operations. They were introduced under RFC-HELPER-1 for the Home-button helper, not as a complete generic accessibility-service lifecycle. The existing `HomeHelper` planner surrounds them with a Home-specific watchdog, presses Home, and judges success by the foreground home activity. That guard cannot validate remote-key remapping.
 
 A TCL implementation therefore needs its own planner lifecycle and tests. It may reuse the typed list-preserving primitives only after verifying their exact runtime/build availability, but must not reuse the Home-specific watchdog or its success condition. The new flow must stage the launcher config, verify the expected launcher package/signature, append only `HomeKeyService`, and provide an explicit disable/undo path. It may switch `accessibility_enabled` on only when the feature can prove that no unrelated listed service would be activated; it must never disable accessibility while another service remains listed. Failure at any step must leave unrelated accessibility entries and user-owned config unchanged.
+
+## Concurrency limitation: shell compare-then-write is not atomic
+
+A renderer audit narrows the safety claim above. The existing `HelperLines.add` and `casRemove` templates read `enabled_accessibility_services`, compare the observed string, and then issue a separate `settings put` / `settings delete`. This is a useful stale-snapshot guard, but Android Settings does not expose an atomic compare-and-swap operation through these shell commands. A user or another process can still change the setting between the comparison and the write. A post-write read-back can detect some interference, but cannot undo a value that was already overwritten.
+
+Accordingly, these existing operations must not be described as fully race-free CAS. They preserve unrelated entries when the observed value remains stable, but do not prove that a concurrent update cannot be lost. A process-local lock would serialize only this app's own operations; it would not serialize Android Settings UI or other applications.
+
+The same limitation applies to a shell-side digest check followed by replacement of `config.json`: a second writer that does not honor the same lock can race between the check and the write. Atomic rename protects file visibility, not compare-and-swap ownership against arbitrary writers.
+
+### Revised production gate
+
+Do not wire automatic TCL service-list mutation or config replacement into production on the strength of the current shell primitives alone. A production design must either use a platform-supported operation that provides the required atomic ownership semantics, or change the UX and scope so the user explicitly enables the launcher service in Android Accessibility settings while the app avoids changing global accessibility state and does not claim race-free automatic list management.
+
+The config path likewise needs a supported transaction boundary or a user-mediated, conflict-detecting flow with an honest limitation. A backup and post-write verification are necessary for recovery, but by themselves do not make a check-then-write sequence atomic.
+
+This limitation does not invalidate the pure merge and ownership-policy tests; it blocks their promotion into an automatic device-mutating plan until the execution contract is resolved.
