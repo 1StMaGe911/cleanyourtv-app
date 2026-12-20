@@ -101,4 +101,20 @@ class TclRemoteKeyConfigTest {
         )
         assertEquals(listOf("hold:4001:com.tcl.tv", "4001:com.tcl.tv"), result.doc.appKeys)
     }
+    @Test fun mergedMappingsSurviveLauncherConfigEncodeDecode() {
+        val original = LauncherConfigDoc(
+            settingsKeyKeycodes = listOf(17),
+            appKeys = listOf("scan:561:com.example.app"),
+            columns = 5,
+        )
+        val merged = assertIs<TclRemoteKeyConfig.Result.Ready>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        ).doc
+
+        val decoded = assertIs<DecodeResult.Ok>(LauncherConfigCodec.decode(LauncherConfigCodec.encode(merged)))
+        assertEquals(listOf(17, 83), decoded.doc.settingsKeyKeycodes)
+        assertEquals(listOf("scan:561:com.example.app", "4001:com.tcl.tv"), decoded.doc.appKeys)
+        assertEquals(5, decoded.doc.columns)
+    }
+
 }
