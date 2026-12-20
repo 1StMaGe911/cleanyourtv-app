@@ -116,10 +116,12 @@ object TclRemoteKeyConfig {
     fun merge(
         doc: LauncherConfigDoc,
         settingsKeycodes: Set<Int>,
+        settingsScancodes: Set<Int>,
         tvKeycode: Int,
         liveTvPackage: PackageName,
     ): Result {
-        if (settingsKeycodes.isEmpty() || settingsKeycodes.any { it <= 0 } || tvKeycode <= 0) {
+        if (settingsKeycodes.isEmpty() || settingsKeycodes.any { it <= 0 } ||
+            settingsScancodes.any { it !in 1..999999 } || tvKeycode <= 0) {
             return Result.Rejected("Invalid remote keycode")
         }
         if ((settingsKeycodes + tvKeycode).any { it in ConfigCodecImpl.NAVIGATION_KEYCODES }) {
@@ -134,6 +136,10 @@ object TclRemoteKeyConfig {
         val parsed = parseKeycodeEntries(appEntries)
             ?: return Result.Rejected("An existing app_keys entry has an unknown format")
 
+        val settingsScanConflict = settingsScancodes.firstOrNull { it in parsed.scancodeCodes }
+        if (settingsScanConflict != null) {
+            return Result.Rejected("Settings scancode $settingsScanConflict is already mapped in app_keys")
+        }
         for (code in settingsKeycodes) {
             val target = parsed.anyTarget(code)
             if (target != null) return Result.Rejected("Settings keycode $code is already mapped to app/action $target")
@@ -161,6 +167,7 @@ object TclRemoteKeyConfig {
         val directTargets: Map<Int, String>,
         val holdTargets: Map<Int, String>,
         val frontTargets: Map<Int, String>,
+        val scancodeCodes: Set<Int>,
     ) {
         fun anyTarget(code: Int): String? =
             directTargets[code] ?: holdTargets[code] ?: frontTargets[code]
@@ -170,6 +177,7 @@ object TclRemoteKeyConfig {
         val direct = linkedMapOf<Int, String>()
         val hold = linkedMapOf<Int, String>()
         val front = linkedMapOf<Int, String>()
+        val scancodeCodes = linkedSetOf<Int>()
         for (raw in entries) {
             var entry = raw.trim()
             if (entry.isEmpty()) return null
@@ -188,7 +196,9 @@ object TclRemoteKeyConfig {
             if (entry.startsWith("hold:") || entry.startsWith("front:")) return null
             if (entry.startsWith("scan:")) {
                 val parts = entry.split(':', limit = 3)
-                if (parts.size != 3 || !NUMERIC_KEY.matcher(parts[1].trim()).matches() || parts[1].trim().toIntOrNull()?.let { it > 0 } != true || parts[2].isBlank()) return null
+                val scan = parts.getOrNull(1)?.trim()?.takeIf { NUMERIC_KEY.matcher(it).matches() }?.toIntOrNull()
+                if (parts.size != 3 || scan !in 1..999999 || parts[2].isBlank()) return null
+                scancodeCodes += scan
                 continue
             }
             val separator = entry.indexOf(':')
@@ -206,6 +216,6 @@ object TclRemoteKeyConfig {
             if (previous != null && previous != target) return null
             namespace[code] = target
         }
-        return ParsedAppKeys(direct, hold, front)
+        return ParsedAppKeys(direct, hold, front, scancodeCodes)
     }
 }
