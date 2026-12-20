@@ -69,10 +69,32 @@ class TclRemoteKeyConfigTest {
         )
     }
 
-    @Test fun symbolicEntriesFailClosedUntilResolved() {
+    @Test fun knownSymbolicEntriesAreResolvedLikeAndroidKeyEvent() {
+        val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
+            TclRemoteKeyConfig.merge(
+                LauncherConfigDoc(appKeys = listOf("KEYCODE_BUTTON_3:com.example.app")),
+                setOf(83), 4001, liveTv,
+            )
+        )
+        assertEquals(
+            listOf("KEYCODE_BUTTON_3:com.example.app", "4001:com.tcl.tv"),
+            result.doc.appKeys,
+        )
+    }
+
+    @Test fun symbolicSettingsConflictIsDetectedByResolvedNumericCode() {
         assertIs<TclRemoteKeyConfig.Result.Rejected>(
             TclRemoteKeyConfig.merge(
                 LauncherConfigDoc(appKeys = listOf("KEYCODE_NOTIFICATION:com.example.app")),
+                setOf(83), 4001, liveTv,
+            )
+        )
+    }
+
+    @Test fun unknownSymbolicEntriesFailClosed() {
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(
+                LauncherConfigDoc(appKeys = listOf("KEYCODE_VENDOR_FUTURE:com.example.app")),
                 setOf(83), 4001, liveTv,
             )
         )
