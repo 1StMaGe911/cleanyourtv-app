@@ -117,4 +117,21 @@ class TclRemoteKeyConfigTest {
         assertEquals(5, decoded.doc.columns)
     }
 
+    @Test fun refusesNavigationKeysThatTheHomeScreenNeeds() {
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(LauncherConfigDoc(), setOf(19), 4001, liveTv)
+        )
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(LauncherConfigDoc(), setOf(83), 23, liveTv)
+        )
+    }
+
+    @Test fun refusesAppKeyCodesOutsideLaunchersSixDigitParser() {
+        for (entry in listOf("1000000:com.example.app", "scan:1000000:com.example.app")) {
+            assertIs<TclRemoteKeyConfig.Result.Rejected>(
+                TclRemoteKeyConfig.merge(LauncherConfigDoc(appKeys = listOf(entry)), setOf(83), 4001, liveTv)
+            )
+        }
+    }
+
 }
