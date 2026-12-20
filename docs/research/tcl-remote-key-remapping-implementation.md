@@ -38,17 +38,21 @@ Keycode 4020 is a separate TCL Channel / quick-menu key on some remotes. It must
 
 Keycode 83 is documented on several remotes, while at least one TCL variant uses 4077. Never add 83 globally based only on the TCL brand. Use an exact model/remote profile or a user-confirmed mapping. Scancodes are preferable when the profile has a verified scancode.
 
-## Accessibility and rollback requirements
+## Accessibility activation policy
 
-The mapping requires a key-filtering accessibility service. The existing `HomeHelper` is not a substitute: its config deliberately sets `key_filter=false`, and it is a separate Home-redirection feature. Although its low-level accessibility operations exist, its watchdog/rollback behavior is specifically tied to its Home-redirection check (including a Home press); it must not be reused unchanged for remote-key remapping.
+Remote remapping requires the launcher's key-filtering accessibility service, but the app does not own Android TV's global accessibility state or service list. The shell's settings read/compare/write sequence is not an atomic transaction against Settings UI or other writers.
 
-Before binding a service:
+The current policy is deliberately read-only:
 
-1. Read `enabled_accessibility_services` and `accessibility_enabled`.
-2. Append only the required launcher's service using compare-and-set; preserve every unrelated service and its order.
-3. Do not switch accessibility on if doing so would also bind unrelated services that were previously listed while accessibility was off.
-4. Record the exact prior values and provide a guarded rollback / explicit disable path.
-5. Never overwrite user-defined `settings_key_keycodes` or `app_keys`; merge only when there is no conflicting key, otherwise refuse and explain the conflict.
+- Accept only when the exact bundled `HomeKeyService` component is already listed and `accessibility_enabled` is explicitly `1`.
+- If the service is absent, refuse and direct the user to enable it manually in Android Accessibility settings.
+- If the setting is unset, malformed, contradictory or unknown, refuse without mutation.
+- Never append/remove the service list and never write `accessibility_enabled`.
+- Do not claim automatic rollback of accessibility state. Any pure list-ownership arithmetic retained in tests is research-only.
+
+The separate HomeHelper is not a substitute: its config deliberately sets `key_filter=false`, and its watchdog/rollback is tied to Home redirection, not remote-key validation.
+
+The config merge must still preserve user-defined `settings_key_keycodes`, `app_keys` and unknown fields. Conflicting mappings are rejected rather than overwritten.
 
 ## Volume repeat is a release blocker
 
@@ -56,27 +60,19 @@ Some TCL firmware (including reported G08/G09 Android 12 devices) loses volume-k
 
 Therefore the first release must not silently enable filtering on every TCL. The planner needs an explicit compatibility allowlist backed by model/firmware tests, or a clear opt-in that warns that volume long-press may become one-step. A generic brand check is insufficient.
 
-## Required automated tests before implementation is enabled
+## Required automated tests before any production integration
 
-- International TCL Google TV with verified profile: exact key mappings are added without changing unrelated config.
-- TCL China / no-GMS: no mapping and no accessibility operation.
-- Non-TCL Google TV: no mapping.
-- TCL Android TV without Google TV launcher: no mapping until a separate, verified profile exists.
+- Verified international TCL profile: pure config merge adds only supplied keycodes and preserves unrelated config.
+- TCL China / no-GMS, non-TCL Google TV and unknown models: no authorization.
 - No installed/enabled TCL Live TV package: no TV mapping.
-- Existing conflicting key mapping: planner refuses rather than replacing it.
-- Existing unrelated accessibility service(s): preserved byte-for-byte and in order.
-- Accessibility disabled with unrelated service listed: planner refuses to turn it on.
-- Undo/disable: removes only our service and restores only values owned by this feature.
-- Volume-repeat-affected model/firmware: feature remains off unless the user explicitly accepts the limitation or a tested workaround exists.
+- Existing conflicting key mapping: merge refuses rather than replacing it.
+- Navigation keys, malformed app-key syntax and unsupported keycode ranges are rejected.
+- Already-enabled HomeKeyService with explicit global accessibility on: read-only policy accepts.
+- Missing service, disabled accessibility, unset/unknown setting and malformed service list: policy refuses without mutation.
+- Volume-repeat-affected model/firmware: feature remains unavailable unless the user explicitly accepts the limitation under a separately approved policy and physical evidence exists.
+- Any future config transaction: exact prior bytes, stale-write refusal, ownership-checked restore, process-death recovery and concurrent-edit conflict tests must pass before production wiring.
 
-## Implementation sequence
-
-1. Add a dedicated TCL key-remap planner feature, separate from `HomeHelper`.
-2. Add model/profile-specific key definitions; do not infer Settings keycodes from brand alone.
-3. Merge launcher config with conflict detection and preserve unknown/user keys.
-4. Add compare-and-set accessibility activation and rollback.
-5. Add property tests for accessibility preservation and config merge.
-6. Keep the feature unavailable in production until the compatibility matrix is populated and physical tests confirm Settings, TV/Guide, volume repeat, reboot persistence, and disable/undo behavior.
+No physical model/remote compatibility claim can be made from source inspection alone.
 
 ## Phase-one merge hardening
 
@@ -91,73 +87,21 @@ For those affected builds, the volume-repeat trade-off remains real unless a sep
 
 ## Source audit: accessibility operations are not a ready-made TCL flow
 
-The fork already contains typed `Op.AccessibilityAdd` and `Op.AccessibilityRemove` operations, rendered as compare-and-set updates to `enabled_accessibility_services`. Their source comments and current planner usage place them under RFC-HELPER-1. The HomeHelper flow couples them to a Home-specific watchdog, a Home press, and a foreground-home check. Those checks do not establish that the Settings and TV keys were remapped correctly, so copying the HomeHelper flow would be unsafe and functionally wrong.
+The fork contains `Op.AccessibilityAdd` and `Op.AccessibilityRemove`, but these are shell-side read/compare/write sequences rather than atomic SettingsProvider transactions. The HomeHelper flow couples them to a Home-specific watchdog, a Home press and a foreground-home check. Those checks do not establish that Settings and TV keys were remapped correctly.
 
-Implementation must add a separate TCL lifecycle around the typed list-preserving operations (after confirming their build availability): prepare and verify launcher config first; verify the installed launcher identity; append only HomeKeyService; never switch accessibility on when doing so would bind unrelated services; and add explicit disable/undo that removes only this service. If activation or verification fails, roll back only feature-owned state. Do not turn accessibility off while another service remains in the list. This is still blocked on exact model/remote profiles and physical volume-repeat validation.
+The TCL feature therefore does not reuse these operations. It accepts only a HomeKeyService that the user has already enabled manually. The existing list-ownership calculations are retained only as pure research/test code and are not executable rollback guarantees.
 
+## TCL activation gate: read-only accessibility verification
 
-## Dedicated TCL lifecycle: transaction contract
+Before a future TCL config operation is considered, the planner must:
 
-This section defines the planner contract before any production implementation. It deliberately does not reuse the HomeHelper guarded section or watchdog.
+1. Revalidate the exact verified model/remote profile, platform exclusions, launcher identity and selected Live TV package.
+2. Read `enabled_accessibility_services` and `accessibility_enabled` without changing either value.
+3. Accept only if the exact HomeKeyService component is already listed and the global flag is explicitly `1`.
+4. Refuse on missing service, disabled/unknown global state, malformed service list, changed device facts or any ambiguous result. Tell the user that manual enablement in Android Accessibility settings is required.
+5. Merge only the verified keycodes into the launcher config and reject any conflict. Config mutation remains blocked until the writer-closure and transaction boundary described below is implemented and approved.
 
-### State that must be captured
-
-The planner must snapshot these values before creating a plan:
-
-- the exact raw value of `enabled_accessibility_services` (including whether the setting was absent, empty, or the literal string `null`);
-- the exact raw value of `accessibility_enabled`;
-- whether the exact `HomeKeyService` component is already present in the service list;
-- whether the launcher package is installed, enabled, and matches the expected signer/version;
-- the current launcher overlay and the exact pre-merge `settings_key_keycodes` / `app_keys` values;
-- the verified model + remote profile identifier and its evidence revision.
-
-A missing or malformed accessibility-list value is not equivalent to an empty list. If the list cannot be parsed without loss, refuse.
-
-### Enable transaction
-
-The planner should emit a single ordered, rollback-capable feature group:
-
-1. Revalidate the model/remote profile, platform exclusion rules, package state, signer, and selected Live TV package against the plan snapshot. Unknown or changed facts refuse.
-2. Produce the merged launcher config using the pure phase-one merge. Reject any key collision. Persist the config using the existing config transport and verify the resulting overlay is the exact expected merged document before changing accessibility state.
-3. If the service is not already listed, append only the exact component using a compare-and-set operation whose expected value is the captured raw list. Never replace, sort, normalize, or deduplicate other entries.
-4. If accessibility was already enabled, leave it enabled. If it was off or absent, enable it only when the captured list had no unrelated entries. If unrelated entries exist, refuse before making any change: enabling accessibility would activate those services too.
-5. Re-read the service list and accessibility flag. Success requires our exact component to be listed and accessibility to be enabled. Do not infer success from the shell command's exit code alone.
-6. Persist feature ownership in the existing journal: whether this feature added the component, whether it changed the global accessibility flag, and the exact prior values. A pre-existing component is never considered feature-owned.
-
-If step 3 or later fails, rollback only writes whose current value still equals the value written by this transaction. Remove our component only if this transaction added it. Restore the accessibility flag only if this transaction changed it, the service list is now empty, and no unrelated service has appeared. Restore the previous config only if the current config still equals the transaction's merged config; if another writer changed it, stop and report a conflict rather than overwrite newer user data.
-
-### Disable / undo transaction
-
-1. Read the current service list and remove only the exact HomeKeyService component with compare-and-set. Preserve all other entries byte-for-byte and in order.
-2. Do not remove the service if it was present before this feature was enabled (it is not feature-owned).
-3. Turn accessibility off only if the journal proves this feature changed it from off to on, the current flag is still on, and the post-removal service list is empty. If any other service remains, leave accessibility on.
-4. Restore the prior key mappings only when the current mappings still equal the values written by this feature. If the user or another app has edited the mappings since activation, preserve the current document and report that manual reconciliation is needed.
-5. Clear the feature-owned journal only after the disable transaction has been verified. Repeated disable must be idempotent.
-
-### Required failure-injection tests
-
-The planner and executor tests must cover failure after every write boundary, not just the happy path:
-
-- config write fails before service-list change;
-- service-list compare-and-set loses a race;
-- accessibility enable fails after our component was appended;
-- verification finds the component missing or the flag still off;
-- a third-party service is added between activation and rollback;
-- the user edits launcher config between activation and disable;
-- the component was already listed before activation;
-- accessibility was already enabled before activation;
-- accessibility was off but another service was already listed;
-- repeated enable/disable and process restart between any two steps.
-
-The executor must use the same compare-and-set semantics for rollback as for forward writes. A rollback is not permission to restore a stale whole-list snapshot over a concurrent user change.
-
-### Explicit non-goals
-
-- No automatic enabling for all TCL devices.
-- No inference of keycodes from brand, marketing family, or Android version alone.
-- No enabling of the separate `InputKeyService` unless a future verified profile proves it is needed.
-- No automatic `consume_volume_keys` workaround.
-- No silent change to the user's global accessibility state when unrelated services are listed.
+There is no automatic accessibility enable, append, remove, disable or rollback step. A disable action must not silently edit the user's Android Accessibility settings.
 
 ## Audit: what the existing accessibility operations actually guarantee
 
@@ -171,20 +115,19 @@ The implementation audit confirms that the typed operations are usable building 
 
 ### Consequence for the TCL implementation
 
-Do not start a TCL planner by simply copying `helper()` / `helperOut()`. The existing add operation can be reused only after a TCL-specific profile and transaction are authorized. The strict rollback contract still needs a way to conditionally restore the global accessibility flag, and the config transport needs an ownership-aware compare-before-restore rule. If those guarantees cannot be expressed with current typed operations, add narrowly scoped typed operations with renderer, verifier, inverse, executor and property-test coverage; do not smuggle the behavior through `RawShell` or generic settings writes.
+Do not copy `helper()` / `helperOut()` and do not call the existing accessibility list operations. The only permitted accessibility behavior is read-only recognition of an already-active HomeKeyService. No new conditional setting operation is proposed for this feature because the product policy is not to mutate the TV-wide accessibility flag.
 
-The current codebase therefore supports a safe config merge and has reusable service-list primitives, but it does not yet provide the complete TCL activation/disable transaction. No production behavior is enabled by this audit.
+The remaining production blocker is launcher config ownership: current `PushAsset` and its inverse cannot conditionally replace and restore an existing config file. The writer set also includes shell-side delete/copy paths outside ThemeProvider. A separate launcher-side design must establish one enforceable writer boundary before the app can safely write the mapping.
 
 ## Audit: launcher overlay writes are not conditional updates
 
-The existing `FileOverlayTransport.writePlanSteps` emits `PushAsset(config, CONFIG, ...)`, then restarts the launcher. The renderer verifies the resulting SHA-256, but the operation does not compare the file's current digest with the digest observed when the plan was created. It also does not retain the previous config bytes as a rollback asset when the file already existed: the generic inverse for a push removes only a file that was absent before the push.
+The existing `FileOverlayTransport.writePlanSteps` emits `PushAsset(config, CONFIG, ...)` and verifies the resulting SHA-256, but it does not compare the live file digest at the TV-side write boundary. The generic inverse removes only a file that was absent before the push; it does not restore an existing file.
 
-Consequently, the existing theme transport cannot implement the transaction above by itself. A TCL feature must not claim that it can restore a prior user config merely because it has the prior parsed document in the phone snapshot. Before activation is implemented, the design needs one of these explicit mechanisms:
+The planner does preserve exact `Snapshot.launcherOverlay` bytes in `Prior.overlay`, and PlanStore plus the write-ahead journal serialize those bytes. This is a useful exact backup source, but it does not make the current write or inverse ownership-safe.
 
-- a typed overlay compare-and-set operation that checks the expected current digest on the TV before replacing the config, plus a verified backup blob for rollback; or
-- a transaction-specific backup-and-write protocol that first reads and stores the exact current bytes, verifies the expected digest again at write time, and restores only while the current digest still equals the feature's written digest.
+The pinned launcher's current `ThemeProvider` truncates on write. In addition, `tools/theme.sh` and `tools/theme.ps1` delete the destination before attempting provider write and fall back to direct shell copy. Thus provider-local digest checking alone cannot close the writer set. The current external config path is not safe for a provider-only CAS.
 
-The operation, backup identity and expected/written digests must survive process death in the journal. If the launcher config changes concurrently, activation or disable must stop with a conflict; it must never push a stale whole-document snapshot over the newer file. The ordinary theme path remains unchanged.
+A future config transaction requires a single enforceable writer boundary, exact prior bytes, expected and written digests, crash recovery, and a conflict result that preserves concurrent edits. The candidate internal-storage canonical file and migration approach are described in `RFC-TCL-TRANSACTION-OPS.md`. This remains design work only; ordinary theme behavior is unchanged.
 
 ## Pure accessibility policy prototype (not wired into plans)
 
