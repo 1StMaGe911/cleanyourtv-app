@@ -53,6 +53,15 @@ class TclAccessibilityPolicyTest {
         }
     }
 
+    @Test fun refusesUnsetOrEmptyGlobalAccessibilityState() {
+        for (unknown in listOf(null, "null", "")) {
+            assertEquals(
+                TclAccessibilityPolicy.Decision.Refused(TclAccessibilityPolicy.Refusal.ACCESSIBILITY_STATE_UNKNOWN),
+                TclAccessibilityPolicy.enable(service.flat, unknown),
+            )
+        }
+    }
+
     @Test fun recognizesFullClassAndShortClassForms() {
         val full = Component(PackageName("com.example.launcher"), ".HomeKeyService")
         val list = "com.example.launcher/com.example.launcher.HomeKeyService"
