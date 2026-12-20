@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_key_group">Кнопки пульта</string>
+    <string name="input_key_row">Помощник кнопок пульта</string>
+    <string name="input_key_row_note">Обрабатывает кнопки TV/Input и назначенные кнопки приложений</string>
+    <string name="input_key_row_on">Включено: помощник кнопок пульта активен</string>
+    <string name="input_key_consent_title">Помощник кнопок пульта</string>
+    <string name="input_key_consent_what">Будет включена служба специальных возможностей InputKeyService в лаунчере. Она обрабатывает кнопки TV/Input и кнопки приложений, назначенные для этого телевизора. Остальные кнопки работают как обычно.</string>
+    <string name="input_key_consent_privacy">Служба получает только события нажатия кнопок пульта. Она не запрашивает события доступности экрана и не читает его содержимое. Android всё равно может показать стандартное предупреждение о специальных возможностях.</string>
+    <string name="input_key_consent_limit">Специальные возможности — общая настройка телевизора. Если они выключены, но в списке уже есть другие службы, Clean Your TV не включит их автоматически: это могло бы активировать и эти службы.</string>
+    <string name="input_key_consent_yes">Включить помощник кнопок</string>
+    <string name="input_key_consent_no">Не сейчас</string>
+</resources>
