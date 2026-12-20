@@ -65,9 +65,9 @@ class TclOverlayPolicyTest {
         )
     }
 
-    @Test fun rollbackDoesNotClaimOwnershipWithoutARecordedWrittenDigest() {
+    @Test fun rollbackRefusesWhenWrittenDigestWasNotJournaled() {
         assertEquals(
-            TclOverlayPolicy.Rollback.NotOwned,
+            TclOverlayPolicy.Rollback.Conflict,
             TclOverlayPolicy.rollback(before, null, before),
         )
     }
