@@ -11,6 +11,9 @@ import java.util.regex.Pattern
  * fails closed because it cannot be proven not to collide with one of those codes.
  */
 object TclRemoteKeyConfig {
+    // HomeKeyService always treats Android KEYCODE_SETTINGS (176) as Settings,
+    // even when it is not listed in settings_key_keycodes.
+    private const val KEYCODE_SETTINGS = 176
     private val NUMERIC_KEY = Pattern.compile("[0-9]{1,6}")
     // Android KeyEvent names and numeric values from AOSP; unknown/newer names fail closed.
     private val KEYCODE_NAMES = mapOf(
@@ -122,7 +125,7 @@ object TclRemoteKeyConfig {
         if ((settingsKeycodes + tvKeycode).any { it in ConfigCodecImpl.NAVIGATION_KEYCODES }) {
             return Result.Rejected("A remote navigation key cannot be reassigned")
         }
-        if (tvKeycode in settingsKeycodes) {
+        if (tvKeycode in settingsKeycodes || tvKeycode == KEYCODE_SETTINGS) {
             return Result.Rejected("The TV keycode conflicts with the Settings key")
         }
 
