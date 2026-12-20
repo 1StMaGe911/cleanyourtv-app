@@ -18,6 +18,7 @@ import tv.cleanyour.core.spec.HomeHelperKeys
 import tv.cleanyour.core.spec.KnownLaunchers
 import tv.cleanyour.core.spec.LauncherConfigCodec
 import tv.cleanyour.core.spec.LauncherConfigDoc
+import tv.cleanyour.core.spec.ProfileResolution
 import tv.cleanyour.core.store.SnapshotCodec
 import tv.cleanyour.testing.fixtures.Samples
 import kotlin.test.Test
@@ -55,6 +56,8 @@ class HomeHelperFlowsTest {
     @Test fun setupOffersTheHelperOnlyInTheTestBuildAndPlansItWithItsLook() = runTest(timeout = 30.seconds) {
         for (build in listOf(false, true)) {
             val h = Harness()
+            // Exercise the supported Haier profile path; the default harness profile is Xiaomi.
+            h.profiles.resolver = { _, all -> ProfileResolution.Exact(all.single().copy(id = "aqua-matrixtv-ee-50")) }
             h.sessions.allowPromptFor[HOST] = "AB:CD:7F:2A"
             val m = SetupMachine(h.setupDeps(homeHelper = build), backgroundScope, SetupStart.Fresh)
             toFound(h, m)
@@ -76,6 +79,16 @@ class HomeHelperFlowsTest {
             m.dispatch(SetupIntent.HomeHelper(false)); settle()
             assertFalse(h.planner.requests.filterIsInstance<PlanRequest.Setup>().last().choices.homeHelper)
         }
+    }
+
+    @Test fun setupDoesNotOfferTheHelperForAnUnsupportedProfile() = runTest(timeout = 30.seconds) {
+        val h = Harness()
+        h.sessions.allowPromptFor[HOST] = "AB:CD:7F:2A"
+        val m = SetupMachine(h.setupDeps(homeHelper = true), backgroundScope, SetupStart.Fresh)
+        toFound(h, m)
+        assertFalse(m.extras.value.helperOffer, "Xiaomi profile is not in the Home Helper support list")
+        m.dispatch(SetupIntent.HomeHelper(true)); settle()
+        assertFalse(h.planner.requests.filterIsInstance<PlanRequest.Setup>().last().choices.homeHelper)
     }
 
     // S3 in Setup: accessibility off with another service listed, so the row is not offered.
