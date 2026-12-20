@@ -50,6 +50,18 @@ class TclAccessibilitySettingPolicyTest {
         )
     }
 
+    @Test fun validatesTheFullServiceListUsingTheSharedComponentGrammar() {
+        assertEquals(
+            TclAccessibilitySettingPolicy.Restore.KeepEnabledForOtherServices,
+            TclAccessibilitySettingPolicy.restore("0", "1", "1", "com.example.reader/.ReaderService:com.vendor.assist/.AssistService"),
+        )
+        val tooMany = (1..17).joinToString(":") { "com.example.app$it/.Service" }
+        assertEquals(
+            TclAccessibilitySettingPolicy.Restore.Conflict,
+            TclAccessibilitySettingPolicy.restore("0", "1", "1", tooMany),
+        )
+    }
+
     @Test fun doesNotClaimOwnershipIfThisTransactionDidNotEnableAccessibility() {
         assertEquals(
             TclAccessibilitySettingPolicy.Restore.NotOwned,
