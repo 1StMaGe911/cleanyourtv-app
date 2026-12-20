@@ -213,3 +213,11 @@ This is a pure policy prototype only. A digest is not a backup: before productio
 The engine records a prior settings value and performs a staleness check before remaining plan steps, but the generic inverse for `SettingsPut` is another ordinary `SettingsPut`. Its renderer writes the prior value and verifies the read-back; it does not compare the live value with the value this transaction wrote. Therefore the existing inverse cannot safely restore `accessibility_enabled` after a concurrent user or service change. The TCL transaction needs a narrowly typed conditional setting operation with durable expected/written/prior values, conflict reporting and crash-recovery semantics. It must not use a plain `SettingsPut(..., "0")` as a cleanup shortcut.
 
 The overlay and global-setting policies in this document remain disconnected from production plans. They do not activate accessibility, alter `config.json`, or enable TCL remapping.
+
+## Concurrency correction: existing shell guards are not atomic CAS
+
+The previous audit used the phrase compare-and-set for the existing accessibility list templates. The precise guarantee is weaker: the TV-side shell line reads the setting, compares it with the expected string, then performs a separate Settings write. That prevents overwriting a change already visible at the time of the read, but it cannot prevent another writer from changing the value between the comparison and the write. Read-back verification may detect a mismatch after the fact; it cannot guarantee that an overwritten concurrent update is recoverable.
+
+Likewise, a config digest check followed by a normal file replacement is not an atomic compare-and-swap against writers that do not honor a shared lock. Atomic rename only guarantees that readers do not observe a partially written file.
+
+Therefore the existing `AccessibilityAdd` / `AccessibilityRemove` and `PushAsset` operations are not sufficient to satisfy a strict no-lost-update contract for TCL. Do not connect the prototype policies to a production plan yet. A future implementation must obtain a genuinely supported transaction boundary, or move service enablement to an explicit user action in Android Accessibility settings and avoid claiming automatic race-free mutation. It must not silently switch the global accessibility flag.
