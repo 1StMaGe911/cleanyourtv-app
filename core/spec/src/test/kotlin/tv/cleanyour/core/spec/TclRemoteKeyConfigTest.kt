@@ -93,4 +93,12 @@ class TclRemoteKeyConfigTest {
             )
         }
     }
+
+    @Test fun identicalHoldMappingDoesNotReplaceTheTapMapping() {
+        val original = LauncherConfigDoc(appKeys = listOf("hold:4001:com.tcl.tv"))
+        val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+        assertEquals(listOf("hold:4001:com.tcl.tv", "4001:com.tcl.tv"), result.doc.appKeys)
+    }
 }
