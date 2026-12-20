@@ -158,3 +158,19 @@ The executor must use the same compare-and-set semantics for rollback as for for
 - No enabling of the separate `InputKeyService` unless a future verified profile proves it is needed.
 - No automatic `consume_volume_keys` workaround.
 - No silent change to the user's global accessibility state when unrelated services are listed.
+
+## Audit: what the existing accessibility operations actually guarantee
+
+The implementation audit confirms that the typed operations are usable building blocks, but not a complete transaction:
+
+- `Op.AccessibilityAdd(expected, component)` renders a TV-side read/compare/write. It appends only when the raw list still equals the expected value; otherwise it exits with the list-changed error. Its verifier checks the exact resulting list.
+- `Op.AccessibilityRemove(expected, component)` uses the same compare-and-set pattern when `expected` is non-null. The phone computes the exact list with only our component removed; all other entries and their order remain unchanged.
+- `Op.AccessibilityRemove(null, component)` and the inverse generated for `AccessibilityAdd` use a TV-side dynamic removal. This is suitable for the existing HomeHelper undo path, but it is not the strict expected-value CAS required for a new TCL transaction. A TCL disable/rollback must use a fresh list read and an explicit expected-value removal, or introduce a stronger typed operation if the read/write race cannot be closed.
+- The existing renderer's `SettingsPut` is a plain settings write followed by a read-back verifier. It has no expected-old-value compare-and-set. Therefore it must not be described as transaction-safe for changing `accessibility_enabled` under concurrent user or third-party changes.
+- The planner's HomeHelper gate is currently hard-coded to the Haier MatrixTV EE profile. The low-level service-list operations are not TCL-authorized, and the HomeHelper watchdog/rollback includes Home-specific actions. Neither that gate nor that flow can be repurposed as implicit TCL support.
+
+### Consequence for the TCL implementation
+
+Do not start a TCL planner by simply copying `helper()` / `helperOut()`. The existing add operation can be reused only after a TCL-specific profile and transaction are authorized. The strict rollback contract still needs a way to conditionally restore the global accessibility flag, and the config transport needs an ownership-aware compare-before-restore rule. If those guarantees cannot be expressed with current typed operations, add narrowly scoped typed operations with renderer, verifier, inverse, executor and property-test coverage; do not smuggle the behavior through `RawShell` or generic settings writes.
+
+The current codebase therefore supports a safe config merge and has reusable service-list primitives, but it does not yet provide the complete TCL activation/disable transaction. No production behavior is enabled by this audit.
