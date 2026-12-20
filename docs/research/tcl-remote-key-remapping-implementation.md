@@ -308,3 +308,6 @@ The existing `Prior.overlay` byte array is already journaled with the step's Beg
 `core/model/.../model/Ops.kt` and `core/model/.../model/Model.kt` explicitly declare their vocabulary and value types frozen. New overlay or conditional-setting verbs cannot be added as casual implementation details: they require a short RFC and Fable sign-off, then coordinated updates to the model vocabulary, renderer, JSON codec, plan codec, executor, recovery/undo logic, and golden/property tests.
 
 For the global accessibility switch, the safer TCL design above avoids needing a new conditional-setting verb at all. The overlay still needs a narrowly typed ownership-aware write/restore operation; this must not be smuggled through `RawShell` or change the ordinary theme transport.
+
+
+The final policy is stricter than merely requiring the global switch to be on: the app does not append the service component either. Android's service-list read/compare/write is not atomic against Settings UI or other writers, so the app currently accepts only the already-active state. Otherwise it refuses and asks for manual enablement of the launcher's HomeKeyService in the TV's Accessibility settings. The service-list rollback function remains a pure ownership model for tests/research; it is not an executable operation.
