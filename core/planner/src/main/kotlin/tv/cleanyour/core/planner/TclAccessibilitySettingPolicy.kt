@@ -1,5 +1,7 @@
 package tv.cleanyour.core.planner
 
+import tv.cleanyour.core.model.COMPONENT_LIST_RE
+
 /**
  * Pure ownership policy for the global accessibility_enabled setting.
  *
@@ -34,7 +36,7 @@ internal object TclAccessibilitySettingPolicy {
 
         val services = currentServices?.takeIf { it.isNotEmpty() && it != "null" }
         if (services != null) {
-            if (!services.matches(Regex("^[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+(?::[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+)*$"))) {
+            if (!COMPONENT_LIST_RE.matches(services)) {
                 return Restore.Conflict
             }
             return Restore.KeepEnabledForOtherServices
