@@ -99,3 +99,17 @@ The current ThemeProvider write/read interface has no conditional replace contra
 ## Approval gate
 
 This proposal changes the frozen core:model operation vocabulary and may require a bundled launcher provider API change. Fable sign-off is required before changing those interfaces or wiring any operation into production plans. Until then, the current TCL work remains pure policy, config merge and tests only.
+
+
+## Pinned ThemeProvider source audit
+
+The pinned launcher revision b06ab21105c49900cb1ed76b24414dba1e21d0db was inspected at launcher/app/src/main/java/com/gathin/tvhome/ThemeProvider.java.
+
+The current provider:
+- resolves only paths allowed by ThemeFiles;
+- requires WRITE_SECURE_SETTINGS;
+- opens a write descriptor directly on the destination with CREATE and TRUNCATE;
+- exposes no conditional compare-and-replace method (call is not overridden; update returns zero);
+- deletes the destination directly.
+
+This confirms that the current provider API cannot safely implement the proposed transaction. A provider-side API change is required for the THEME_PROVIDER route. A viable design to evaluate is a staged write: accept an expected prior digest, write into a sibling temporary file, verify the staged digest, re-check the live destination digest immediately before commit, and atomically rename the staged file into place. Rollback would use the same guarded staged-commit path with the recorded prior bytes. The exact Android API and atomic-rename behavior must be verified on supported filesystems and tested on Android TV firmware; this paragraph is a design candidate, not an implementation claim.
