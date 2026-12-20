@@ -200,6 +200,9 @@ data class SetupExtras(
     // hold, the TV's own home screen is Google's), and the plan on screen uses it instead of the switch.
     val helperOffer: Boolean = false,
     val helperOn: Boolean = false,
+    // Available on every supported Android TV, independent of vendor/profile.
+    val inputKeyOffer: Boolean = false,
+    val inputKeyOn: Boolean = false,
     // 0.4.8 (Restarts): what this phone counted for the TV, and what the Done restart check's read said (HELD, FAILED,
     // or null before it); and (PLAN item 3) the TV's screenshot after Setup sent the look, "This is your TV now".
     val restarts: RestartTally? = null,
@@ -547,6 +550,7 @@ class SetupMachine(
             is SetupIntent.KeepDebuggingOn -> editDraft { it.copy(keepDebuggingOn = event.on) }
             is SetupIntent.ShowOnTv -> editDraft { it.copy(curtain = event.on) }
             is SetupIntent.HomeHelper -> if (deps.homeHelper) editDraft { it.copy(homeHelper = event.on) }
+            is SetupIntent.InputKeyService -> editDraft { it.copy(inputKeyService = event.on) }
             SetupIntent.MakeItClean -> if (after is SetupState.Found && !mutableExtras.value.starting) {
                 mutableExtras.update { it.copy(starting = true) }
                 scope.launch {
