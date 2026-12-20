@@ -637,6 +637,12 @@ class DefaultPlanner(
         // it only appends InputKeyService to Android's accessibility list and enables accessibility
         // when doing so cannot activate another listed service unexpectedly.
         fun inputKeyService(artifact: LauncherArtifact, launcherInstalledByPlan: Boolean) {
+            if (snapshot.facts.sdk < TV_MIN_SDK) {
+                refuse("the remote buttons helper needs Android 8 or newer"); return
+            }
+            if (snapshot.facts.installRefusal) {
+                refuse("this TV refuses app installs"); return
+            }
             val current = state(launcher.pkg)
             if (!launcherInstalledByPlan && !(current != null && current.signer == artifact.signer)) {
                 refuse("the new home screen is not installed and the plan does not install it"); return
