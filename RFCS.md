@@ -1,5 +1,9 @@
 # RFCs
 
+## RFC-INPUT-KEY-SERVICE: optional remote-button accessibility helper
+
+Applied on main: Setup's additional settings offer `InputKeyService` on every supported Android TV (API 26+), independent of brand/profile, immediately below the Home helper. The saved per-TV `WizardDraft` flag defaults off; enabling it requires a separate consent sheet. The plan installs the bundled launcher when needed, pushes its config, then appends only `.InputKeyService` to the accessibility list using the typed compare-and-set operation. It enables accessibility only when no other service would be activated as a side effect; otherwise the plan refuses with an explanation. The service is already present in the pinned launcher manifest and APK. It handles remote TV/Input and configured app keys, does not request accessibility screen events, and leaves other keys untouched. No service is enabled by scanning or by default. The off choice means Setup does not add or enable the service; it does not silently remove a service that was already enabled outside this run.
+
 ## RFC-TCL-REMOTE-KEYS: profile-gated TCL remote-key remapping
 
 Proposed, not implemented. See [docs/research/RFC-TCL-REMOTE-KEYS.md](docs/research/RFC-TCL-REMOTE-KEYS.md). The proposal uses the existing launcher config fields and `HomeKeyService`, limits mappings to verified international TCL model/remote profiles, resolves Live TV from installed/enabled packages, preserves unrelated accessibility services with compare-and-set, and requires rollback tests. It explicitly excludes TCL China/no-GMS and unknown remotes. Because key filtering breaks held volume repeat on some TCL firmware, there is no brand-wide enablement; exact model/firmware combinations need physical evidence. Fable sign-off is required before planner behavior or the frozen launcher interface changes. No APK behavior changes in this documentation update.
