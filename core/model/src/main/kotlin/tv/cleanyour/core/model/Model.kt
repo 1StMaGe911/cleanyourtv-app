@@ -56,7 +56,8 @@ data class WizardDraft(val step: Int, val level: Level, val kept: Set<PackageNam
     // one; themeId, columns and picture stay for the legacy (0.4.0) form.
     val look: String? = null,
     // RFC-HELPER-1 (test build): the Customise switch "Home button helper", after its consent.
-    val homeHelper: Boolean = false)
+    val homeHelper: Boolean = false,   // RFC-HELPER-1: the Home button helper
+    val inputKeyService: Boolean = false)
 
 sealed interface ConnectionState {
     data object Idle : ConnectionState
