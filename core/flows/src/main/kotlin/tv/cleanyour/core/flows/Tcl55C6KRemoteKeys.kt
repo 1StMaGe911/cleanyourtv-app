@@ -60,7 +60,7 @@ internal object Tcl55C6KRemoteKeys {
 
         val settings = (doc.settingsKeyKeycodes.orEmpty() + SETTINGS_KEYCODE).distinct()
         val appKeys = if (existingTap == null) entries + "$TV_KEYCODE:${profile.liveTv}" else entries
-        return doc.copy(settingsKeyKeycodes = settings, appKeys = appKeys)
+        return doc.copy(settingsKeyKeycodes = settings, appKeys = appKeys, keyFilter = true)
     }
 
     private fun profileOf(facts: DeviceFacts): RemoteProfile? {
