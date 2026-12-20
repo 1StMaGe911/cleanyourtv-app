@@ -5,6 +5,8 @@ import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.model.Snapshot
 import tv.cleanyour.core.planner.TclGoogleTv
 import tv.cleanyour.core.spec.LauncherConfigDoc
+import tv.cleanyour.core.spec.HomeHelperKeys
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Remote key profiles for the two TCL Android 14 families in this fix.
@@ -60,7 +62,8 @@ internal object Tcl55C6KRemoteKeys {
 
         val settings = (doc.settingsKeyKeycodes.orEmpty() + SETTINGS_KEYCODE).distinct()
         val appKeys = if (existingTap == null) entries + "$TV_KEYCODE:${profile.liveTv}" else entries
-        return doc.copy(settingsKeyKeycodes = settings, appKeys = appKeys, keyFilter = true)
+        val unknown = LinkedHashMap(doc.unknown).apply { put(HomeHelperKeys.KEY_FILTER, JsonPrimitive(true)) }
+        return doc.copy(settingsKeyKeycodes = settings, appKeys = appKeys, unknown = unknown)
     }
 
     private fun profileOf(facts: DeviceFacts): RemoteProfile? {
