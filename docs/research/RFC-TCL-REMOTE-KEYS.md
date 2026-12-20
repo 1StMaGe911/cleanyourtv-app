@@ -1,0 +1,82 @@
+# RFC: safe TCL remote-key remapping
+
+- Status: proposed; not implemented
+- Scope: Clean Your TV planner and bundled launcher configuration
+- Related research:
+  - [TCL remote-key research](tcl-remote-key-remapping.md)
+  - [Implementation contract](tcl-remote-key-remapping-implementation.md)
+
+## Summary
+
+Add an opt-in, profile-gated planner capability that maps a verified TCL remote's Settings key to Android TV Settings and its TV key to the installed Live TV application. Use the existing launcher's `HomeKeyService` and existing `settings_key_keycodes` / `app_keys` configuration fields. Do not add a helper APK and do not reuse the Home-button helper.
+
+## Motivation
+
+Some TCL firmware sends remote keys to the stock Google TV launcher, so the buttons stop responding after a home-screen replacement. The launcher already supports these mappings, but the Clean Your TV planner currently only displays a warning and does not activate the service or write mappings.
+
+## Proposed behavior
+
+1. Only a verified international TCL Android TV / Google TV model-and-remote profile may opt in.
+2. Exclude TCL China / no-GMS firmware, VIDAA, Roku TV, non-TCL devices, and unknown TCL remotes.
+3. Map the verified Settings key to Android TV Settings.
+4. Map the verified TV key to the installed and enabled Live TV application using a plain package target (not `guide:<package>`).
+5. Resolve the Live TV package using `LiveTvKeys.pick`; refuse the TV mapping if no package is available.
+6. Merge with existing launcher config without replacing user-owned key entries. On conflict, refuse and report the conflict.
+7. Add only the launcher's `HomeKeyService` to `enabled_accessibility_services`, preserving all unrelated entries and their order.
+8. Use compare-and-set writes. Do not turn `accessibility_enabled` on if doing so would bind unrelated services that were already listed.
+9. Provide an explicit disable/undo path that removes only the launcher's service and restores only settings owned by this feature.
+
+## Compatibility gate
+
+Key filtering through Android Accessibility can break held Volume Up/Down repeat on some TCL firmware. This has been observed on multiple G08/G09 Android 12 devices, including when only `HomeKeyService` is bound. `key_filter=false` avoids filtering but also disables remote remapping.
+
+Consequently:
+- No brand-wide enablement.
+- No silent activation on an untested model or firmware.
+- A model/firmware combination is eligible only after physical testing confirms Settings, TV → Live TV, volume repeat, reboot persistence, and disable/undo.
+- If a verified workaround becomes available, it must be tested on that exact firmware before being used as an allowlist entry.
+
+## Key-code policy
+
+- TV keycode 4001 is documented on several TCL G08/G09/G10 remotes, but is not universal.
+- Settings keycode 83 is common in examples; 4077 exists on a variant.
+- 4020 is a separate TCL Channel / quick-menu key on some remotes and must not be treated as the TV key.
+- Prefer verified model/remote profiles and scancodes. Never infer a keycode from the TCL brand alone.
+
+## Interface and architecture
+
+The launcher configuration data class is marked FROZEN INTERFACE. This RFC proposes using existing fields only:
+- `settings_key_keycodes`
+- `app_keys`
+
+The planner capability is separate from `HomeHelper`. The latter is a Home redirection feature, is profile-gated for a different use case, and deliberately configures `key_filter=false`.
+
+Any change to the frozen launcher interface requires the repository's stated RFC process and Fable sign-off. The implementation must not change that interface unless the sign-off explicitly authorizes it.
+
+## Tests required
+
+- Eligible exact TCL profile produces only the intended mappings.
+- Unknown TCL remote does not activate.
+- TCL China / no-GMS is excluded.
+- Non-TCL Google TV is excluded.
+- Missing or disabled Live TV package refuses the TV mapping.
+- Existing conflicting key mapping refuses without overwriting it.
+- Unrelated app keys and unknown config values survive merge.
+- Accessibility list append/remove preserves unrelated entries byte-for-byte and in order.
+- Accessibility disabled with unrelated services listed refuses activation.
+- Malformed or full accessibility list refuses activation.
+- Compare-and-set detects a list changed after probe.
+- Undo removes only the launcher's service and restores only feature-owned values.
+- Compatibility gate keeps untested volume-repeat-affected firmware disabled.
+
+## Rollout
+
+Phase 1: pure planner/config merge and tests; no production activation.
+
+Phase 2: reversible accessibility operations and tests; still disabled by default.
+
+Phase 3: enable only exact model/firmware profiles with physical test evidence and approved UX for the volume-repeat trade-off.
+
+## Decision requested
+
+Approve or reject this RFC through the project's Fable sign-off process before changing planner behavior or the frozen launcher interface.
