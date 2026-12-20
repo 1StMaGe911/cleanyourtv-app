@@ -247,7 +247,7 @@ Production activation must not be described as fully atomic unless a TV-side pro
 
 ### Existing journal and recovery implications
 
-The write-ahead journal already forces each record to disk before append returns, and each `Begin` stores the operation plus `Prior`. However, `Prior.overlay` is a byte array field in the model and the current operation flow does not populate it for `PushAsset`; it is not evidence that config backups are currently retained. A future design must choose and test one durable representation (journal-embedded bounded bytes or a content-addressed backup store with explicit retention/recovery). It must also define how an interrupted operation is reconciled when the TV write succeeded but the phone crashed before appending `Done`.
+The write-ahead journal forces each record to disk before append returns, and each `Begin` stores the operation plus `Prior`. The theme planner does populate `Prior.overlay` with `snapshot.launcherOverlay` bytes for the config push when the existing overlay is available; `OpJson.encodePrior` serializes those bytes as Base64, and the plan codec/journal preserve them. This is a usable exact-byte backup source for that path, but it does not yet provide ownership-aware restore: the generic inverse for `PushAsset` still does not restore an existing file. The future typed operation must bind the retained bytes to the expected prior digest and the digest written by this transaction, and recovery must reconcile a TV write that succeeded before the phone crashed prior to `Done`.
 
 No planner wiring, operation vocabulary change, or TV-side write has been made as part of this design note.
 
@@ -279,16 +279,16 @@ A crash between any two steps must be recoverable from a durable transaction rec
 
 ## Safety decision: TCL must not toggle the TV-wide accessibility switch
 
-The first accessibility policy prototype allowed a future transaction to set `accessibility_enabled=1` when the service list was empty. That is now deliberately rejected. The TCL policy only permits appending HomeKeyService when accessibility is already enabled. It never writes the global `accessibility_enabled` setting.
+The initial policy prototypes considered automatic service-list and global-flag writes. Both are now deliberately rejected because the shell read/compare/write sequence is not atomic against Settings UI or other writers. The TCL policy accepts only an already-enabled HomeKeyService with the global accessibility flag already on. It never appends the service or writes `accessibility_enabled`.
 
 Reason: the setting is TV-wide, not owned by this feature. Enabling it can activate services already present in the list, and disabling it during rollback can switch off a service the user enabled while the TCL feature was active. The current SettingsProvider command path has no atomic compare-and-set primitive, so a read/check/write/read sequence must not be presented as a concurrency-safe CAS. Leaving accessibility enabled after feature removal is also not a valid automatic rollback policy.
 
 Consequences:
 
-- If accessibility is off, the TCL remote-key feature refuses activation and leaves all settings unchanged. The user must enable accessibility through the TV's own settings first.
-- If accessibility is already on, the feature may append only its own service using the existing service-list compare-and-set operation.
-- On disable/rollback, remove only the service this transaction demonstrably added and only if the service list still matches the transaction's written value. Never change the global accessibility switch.
-- This is intentionally more restrictive than the initial prototype; it avoids collateral activation/deactivation of unrelated accessibility services.
+- If HomeKeyService is not already enabled in Android Accessibility settings, the TCL feature refuses activation and leaves all settings unchanged. The user must enable the launcher's service manually.
+- If the service is already listed and global accessibility is on, the policy recognizes that active state without writing anything.
+- The pure rollback ownership model is research/test code only; no automatic removal is performed until a platform-supported transaction boundary exists.
+- The app never toggles the global accessibility switch, avoiding collateral activation or deactivation of unrelated services.
 
 ## Existing overlay backup data and required typed operation boundary
 
