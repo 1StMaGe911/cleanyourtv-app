@@ -85,6 +85,20 @@ The pinned launcher includes `consume_volume_keys` and a `VolumeKeys` repeat tim
 For those affected builds, the volume-repeat trade-off remains real unless a separately measured firmware-level workaround is found. The key-remapping implementation must keep this limitation visible and user-controlled.
 
 
+## App-key merge audit: tap, hold and front are separate maps
+
+A direct source audit of the pinned launcher's `RemoteKeys.java` found an important distinction in `app_keys`:
+
+- Unprefixed entries populate the tap map.
+- `hold:` entries populate a separate long-press map.
+- `front:` entries populate a separate alternate-target map used when the mapped app is already in front.
+- The launcher parses those maps independently. A hold or front target is allowed to differ from the tap target for the same keycode.
+- Scancode entries use their own numeric namespace and must not be treated as keycodes.
+
+The pure `TclRemoteKeyConfig` merge now mirrors that separation. A Settings key is rejected if any tap/hold/front keycode mapping already uses it. A TV key is rejected only when its existing tap target conflicts with the selected Live TV package; independent hold/front behavior is preserved. Conflicting duplicate targets inside one map and nested prefixes are rejected rather than silently interpreted.
+
+This corrects the earlier prototype assumption that `hold:` and `front:` targets shared one conflict namespace with tap mappings. The merge remains pure and is not connected to production plans.
+
 ## Source audit: accessibility operations are not a ready-made TCL flow
 
 The fork contains `Op.AccessibilityAdd` and `Op.AccessibilityRemove`, but these are shell-side read/compare/write sequences rather than atomic SettingsProvider transactions. The HomeHelper flow couples them to a Home-specific watchdog, a Home press and a foreground-home check. Those checks do not establish that Settings and TV keys were remapped correctly.
