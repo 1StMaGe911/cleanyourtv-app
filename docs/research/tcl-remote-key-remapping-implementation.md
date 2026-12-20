@@ -185,3 +185,9 @@ Consequently, the existing theme transport cannot implement the transaction abov
 - a transaction-specific backup-and-write protocol that first reads and stores the exact current bytes, verifies the expected digest again at write time, and restores only while the current digest still equals the feature's written digest.
 
 The operation, backup identity and expected/written digests must survive process death in the journal. If the launcher config changes concurrently, activation or disable must stop with a conflict; it must never push a stale whole-document snapshot over the newer file. The ordinary theme path remains unchanged.
+
+## Pure accessibility policy prototype (not wired into plans)
+
+A planner-local, side-effect-free `TclAccessibilityPolicy` now models the preconditions for a future HomeKeyService activation. It preserves a readable existing service list, refuses malformed/full lists, refuses to turn global accessibility on when any unrelated service is listed, refuses an already-listed-but-globally-off state rather than silently changing it, and treats unknown global-setting values as unsafe. The policy returns the exact expected and resulting service-list strings for a future CAS operation.
+
+Nine unit tests cover empty/off, empty/on, preserving another reader, unsafe global enablement, already-listed states, malformed/full lists, unknown setting values and full component names. This is deliberately not connected to `DefaultPlanner`, creates no `Op`, writes no settings and changes no production behavior. It also intentionally has no global accessibility-off rollback: the current `SettingsPut` operation cannot conditionally restore that global flag.
