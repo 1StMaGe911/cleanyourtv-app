@@ -457,7 +457,7 @@
     <string name="input_key_row_note">Handles the remote\'s TV/Input button and configured app buttons</string>
     <string name="input_key_row_on">On: the remote buttons helper is enabled</string>
     <string name="input_key_consent_title">Remote buttons helper</string>
-    <string name="input_key_consent_what">This enables the launcher\'s InputKeyService accessibility service. It handles the remote\'s TV/Input button and any app buttons configured for this TV. Other unmapped buttons pass through. On some TCL firmware, key filtering can affect volume-key repeat while a volume button is held.</string>
+    <string name="input_key_consent_what">This installs or updates the Clean Your TV home screen app and enables its InputKeyService accessibility service. It does not make that app the TV\'s default home screen. The service handles the remote\'s TV/Input button and any app buttons configured for this TV. Other unmapped buttons pass through. On some TCL firmware, key filtering can affect volume-key repeat while a volume button is held.</string>
     <string name="input_key_consent_privacy">The service receives remote key events only. It does not request accessibility screen events or read the contents of the screen. Android may still show its standard accessibility warning.</string>
     <string name="input_key_consent_limit">Accessibility is a device-wide setting. If it is currently off while other accessibility services are listed, Clean Your TV will not switch it on automatically, because that could activate those other services too.</string>
     <string name="input_key_consent_yes">Enable remote buttons helper</string>
