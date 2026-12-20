@@ -14,6 +14,17 @@ Add an opt-in, profile-gated planner capability that maps a verified TCL remote'
 
 Some TCL firmware sends remote keys to the stock Google TV launcher, so the buttons stop responding after a home-screen replacement. The launcher already supports these mappings, but the Clean Your TV planner currently only displays a warning and does not activate the service or write mappings.
 
+## Pinned launcher compatibility (verified)
+
+The app's `third_party/cleanyourtv` submodule is pinned to `b06ab21105c49900cb1ed76b24414dba1e21d0db`. At that exact revision:
+
+- `HomeKeyService` loads `settings_key_keycodes` and `app_keys`, applies the launcher's key-filter setting, handles Settings, and dispatches app-key mappings.
+- `InputKeyService` also handles `app_keys`, but its manifest/build opt-in is separate; it is not required merely to process Settings and app keys through `HomeKeyService`.
+- `RemoteKeys.handle` is used by `HomeKeyService` for app-key dispatch.
+- The service is already declared in the bundled launcher's manifest. No helper APK or new launcher service is indicated by this source inspection.
+
+This confirms source-level capability only. It does not prove that the service is currently enabled by Clean Your TV or that any particular TCL remote emits the assumed codes.
+
 ## Proposed behavior
 
 1. Only a verified international TCL Android TV / Google TV model-and-remote profile may opt in.
@@ -28,7 +39,7 @@ Some TCL firmware sends remote keys to the stock Google TV launcher, so the butt
 
 ## Compatibility gate
 
-Key filtering through Android Accessibility can break held Volume Up/Down repeat on some TCL firmware. This has been observed on multiple G08/G09 Android 12 devices, including when only `HomeKeyService` is bound. `key_filter=false` avoids filtering but also disables remote remapping.
+Key filtering through Android Accessibility can break held Volume Up/Down repeat on some TCL firmware. This has been observed on multiple G08/G09 Android 12 devices, including when only `HomeKeyService` is bound. `key_filter=false` avoids filtering but also disables remote remapping. The existing Home-helper deliberately sets `key_filter=false`; its activation and rollback plan is not reusable for key remapping.
 
 Consequently:
 - No brand-wide enablement.
