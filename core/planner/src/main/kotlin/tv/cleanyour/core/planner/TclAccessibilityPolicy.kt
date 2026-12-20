@@ -5,29 +5,22 @@ import tv.cleanyour.core.model.Component
 import tv.cleanyour.core.ops.HelperLines
 
 /**
- * Pure policy for a future TCL HomeKeyService transaction.
+ * Pure gate for a future TCL HomeKeyService flow.
  *
- * This deliberately does not create Ops or alter a plan. The caller must still provide
- * transactional CAS writes, journaling and ownership-aware rollback before this policy can
- * be connected to production behavior.
+ * The app does not mutate Android's global accessibility flag or service list: the existing
+ * shell read/compare/write is not an atomic CAS against Settings UI and third-party writers.
+ * Until a platform-supported transaction exists, the user must enable the service manually.
  */
 internal object TclAccessibilityPolicy {
     enum class Refusal {
         MALFORMED_SERVICE_LIST,
-        SERVICE_LIST_FULL,
         ACCESSIBILITY_STATE_UNKNOWN,
-        OTHER_SERVICES_WOULD_BE_ENABLED,
         OUR_SERVICE_LISTED_BUT_ACCESSIBILITY_OFF,
+        MANUAL_ACCESSIBILITY_REQUIRED,
     }
 
     sealed interface Decision {
         data object AlreadyActive : Decision
-        data class Ready(
-            val expectedList: String?,
-            val resultingList: String,
-            val addService: Boolean,
-            val enableAccessibility: Boolean,
-        ) : Decision
         data class Refused(val reason: Refusal) : Decision
     }
 
@@ -47,29 +40,14 @@ internal object TclAccessibilityPolicy {
             else -> return Decision.Refused(Refusal.ACCESSIBILITY_STATE_UNKNOWN)
         }
 
-        val entries = HelperLines.entries(list)
-        val listed = HelperLines.listed(list, service)
-        if (listed) {
+        if (HelperLines.listed(list, service)) {
             return if (isOn) Decision.AlreadyActive
             else Decision.Refused(Refusal.OUR_SERVICE_LISTED_BUT_ACCESSIBILITY_OFF)
         }
 
-        if (entries.size >= HelperLines.MAX_ENTRIES) {
-            return Decision.Refused(Refusal.SERVICE_LIST_FULL)
-        }
-
-        if (!isOn && entries.isNotEmpty()) {
-            return Decision.Refused(Refusal.OTHER_SERVICES_WOULD_BE_ENABLED)
-        }
-
-        return Decision.Ready(
-            expectedList = list,
-            resultingList = HelperLines.appended(list, service),
-            addService = true,
-            enableAccessibility = !isOn,
-        )
+        // Do not write the service list or turn on the global flag from this app.
+        return Decision.Refused(Refusal.MANUAL_ACCESSIBILITY_REQUIRED)
     }
-
 
     sealed interface Rollback {
         data class Ready(val expectedCurrentList: String, val restoredList: String?) : Rollback
@@ -78,8 +56,8 @@ internal object TclAccessibilityPolicy {
     }
 
     /**
-     * Computes a CAS removal only when this transaction appended the service and the TV's
-     * current list is still exactly the value written by that transaction.
+     * Historical ownership model for tests/research only. It must not be executed against Android
+     * Settings until a truly atomic transaction boundary is available.
      */
     fun rollbackServiceList(
         priorList: String?,
@@ -99,7 +77,4 @@ internal object TclAccessibilityPolicy {
 
         return Rollback.Ready(expectedCurrentList = written, restoredList = prior)
     }
-
-    // Global accessibility restoration is deliberately absent: SettingsPut has no compare-and-set
-    // contract. A future transaction needs a typed conditional operation before it can switch this off.
 }
