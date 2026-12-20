@@ -1,6 +1,7 @@
 package tv.cleanyour.core.spec
 
 import tv.cleanyour.core.model.PackageName
+import java.util.regex.Pattern
 
 /**
  * Pure phase-one merge for a future, explicitly verified TCL remote profile.
@@ -10,6 +11,7 @@ import tv.cleanyour.core.model.PackageName
  * fails closed because it cannot be proven not to collide with one of those codes.
  */
 object TclRemoteKeyConfig {
+    private val NUMERIC_KEY = Pattern.compile("[0-9]{1,6}")
     sealed interface Result {
         data class Ready(val doc: LauncherConfigDoc) : Result
         data class Rejected(val reason: String) : Result
@@ -95,12 +97,14 @@ object TclRemoteKeyConfig {
             if (entry.startsWith("hold:") || entry.startsWith("front:")) return null
             if (entry.startsWith("scan:")) {
                 val parts = entry.split(':', limit = 3)
-                if (parts.size != 3 || parts[1].toIntOrNull()?.let { it in 1..999999 } != true || parts[2].isBlank()) return null
+                if (parts.size != 3 || !NUMERIC_KEY.matcher(parts[1].trim()).matches() || parts[1].trim().toIntOrNull()?.let { it > 0 } != true || parts[2].isBlank()) return null
                 continue
             }
             val separator = entry.indexOf(':')
             if (separator <= 0 || separator == entry.lastIndex) return null
-            val code = entry.substring(0, separator).trim().toIntOrNull() ?: return null
+            val codeText = entry.substring(0, separator).trim()
+            if (!NUMERIC_KEY.matcher(codeText).matches()) return null
+            val code = codeText.toIntOrNull() ?: return null
             val target = entry.substring(separator + 1).trim()
             if (code !in 1..999999 || target.isEmpty()) return null
             val previous = namespace[code]
