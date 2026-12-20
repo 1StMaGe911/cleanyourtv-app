@@ -221,3 +221,10 @@ The previous audit used the phrase compare-and-set for the existing accessibilit
 Likewise, a config digest check followed by a normal file replacement is not an atomic compare-and-swap against writers that do not honor a shared lock. Atomic rename only guarantees that readers do not observe a partially written file.
 
 Therefore the existing `AccessibilityAdd` / `AccessibilityRemove` and `PushAsset` operations are not sufficient to satisfy a strict no-lost-update contract for TCL. Do not connect the prototype policies to a production plan yet. A future implementation must obtain a genuinely supported transaction boundary, or move service enablement to an explicit user action in Android Accessibility settings and avoid claiming automatic race-free mutation. It must not silently switch the global accessibility flag.
+
+
+## Revised accessibility prototype boundary
+
+The initial pure policy prototype modeled the list that a future automatic append would produce. After auditing the actual shell template, that activation path was tightened: `TclAccessibilityPolicy.enable` now accepts only an already-listed `HomeKeyService` with global accessibility already enabled. If the service is absent, it refuses with `MANUAL_ACCESSIBILITY_REQUIRED`; it never asks the planner to append the service or switch the global flag on. The user must enable the service in Android Accessibility settings.
+
+The ownership-aware rollback arithmetic is retained only as a pure research model. It must not be executed against Settings until a platform-supported transaction boundary eliminates the check-then-write race. This supersedes the earlier description of the prototype as a candidate for an automatic service-list append.
