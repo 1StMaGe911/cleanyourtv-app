@@ -450,4 +450,16 @@
     <string name="helper_consent_off">You can switch it off any time: here, with Undo, or on the TV in Settings &gt; Accessibility &gt; Home button.</string>
     <string name="helper_consent_yes">Switch on the helper</string>
     <string name="helper_consent_no">Not now</string>
+
+    <!-- Opt-in remote input-key accessibility helper, available on all supported Android TV models. -->
+    <string name="input_key_group">Remote buttons</string>
+    <string name="input_key_row">Remote buttons helper</string>
+    <string name="input_key_row_note">Handles the remote's TV/Input button and configured app buttons</string>
+    <string name="input_key_row_on">On: the remote buttons helper is enabled</string>
+    <string name="input_key_consent_title">Remote buttons helper</string>
+    <string name="input_key_consent_what">This enables the launcher's InputKeyService accessibility service. It handles the remote's TV/Input button and any app buttons configured for this TV. Other buttons pass through unchanged.</string>
+    <string name="input_key_consent_privacy">The service receives remote key events only. It does not request accessibility screen events or read the contents of the screen. Android may still show its standard accessibility warning.</string>
+    <string name="input_key_consent_limit">Accessibility is a device-wide setting. If it is currently off while other accessibility services are listed, Clean Your TV will not switch it on automatically, because that could activate those other services too.</string>
+    <string name="input_key_consent_yes">Enable remote buttons helper</string>
+    <string name="input_key_consent_no">Not now</string>
 </resources>
