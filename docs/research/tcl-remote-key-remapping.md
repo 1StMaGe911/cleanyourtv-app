@@ -14,9 +14,9 @@ The bundled launcher already has the primitives needed to remap remote buttons:
 
 No extra helper APK is required. The missing production work is safely enabling and managing the launcher accessibility key service from the planner, and writing the model-appropriate key map.
 
-## Verified TCL examples in upstream launcher research
+## TCL key-code examples in upstream launcher research
 
-The following values are observed on specific physical remotes, not universal Android key codes:
+The following values are recorded in upstream example profiles and device notes. They are model/remote-specific evidence, not measurements from this project's own TV testing and not universal Android key codes:
 
 | TCL family / example | Settings | TV / Guide button | Notes |
 |---|---:|---:|---|
@@ -70,7 +70,7 @@ https://github.com/Gathin23/cleanyourtv/blob/2dddc26058c59f5b308a4064d20b17be134
    services. Provide a reversible Manage/Undo path.
 6. Treat key codes as model/remote data. Use 4001 and 83 only as a documented starting map for
    supported TCL families, not as a claim that every TCL remote sends those codes.
-7. Add planner, config-codec, rollback, and flow tests before enabling the behavior in a release.
+7. Add planner, config-codec, transaction, recovery and flow tests before enabling the behavior in a release. The current pure config merge and ownership policies are not connected to production plans.
 
 ## Current limitation
 
