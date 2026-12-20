@@ -110,8 +110,11 @@ object TclRemoteKeyConfig {
 
     /**
      * Adds the Settings key and TV -> Live TV app mappings without replacing existing entries.
-     * Existing identical mappings are idempotent. Conflicting or unparseable keycode entries
-     * reject the whole merge and leave the input document untouched.
+     * settingsScancodes must be the exact Settings scancodes compiled into this launcher build;
+     * themes cannot change that resource. Any app_keys scancode mapping in direct/hold/front
+     * namespaces that overlaps one is rejected because HomeKeyService dispatches scancodes first.
+     * Existing identical mappings are idempotent. Conflicting or unparseable entries reject the
+     * whole merge and leave the input document untouched.
      */
     fun merge(
         doc: LauncherConfigDoc,
