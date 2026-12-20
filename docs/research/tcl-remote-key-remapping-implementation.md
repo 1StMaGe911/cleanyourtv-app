@@ -6,9 +6,19 @@ Status: research and design only. This document does not enable key remapping in
 
 The first supported target is an international TCL Android TV / Google TV device. The rule must not run on TCL China firmware without Google Mobile Services, VIDAA, Roku TV, or another manufacturer's television. The current broad detector `TclGoogleTv.applies` is a Google TV warning predicate, not sufficient authorization for changing remote keys.
 
-## Confirmed launcher behavior
+## Confirmed behavior in the pinned launcher
 
-The launcher already has the required configuration vocabulary:
+The Clean Your TV submodule is pinned to `Gathin23/cleanyourtv` commit `b06ab21105c49900cb1ed76b24414dba1e21d0db`. Inspection of that exact source confirms:
+
+- `HomeKeyService` reads `settings_key_keycodes` and `app_keys`.
+- Its `onKeyEvent` path handles the Settings key and then dispatches `app_keys` through `RemoteKeys.handle`.
+- `HomeKeyService` calls `RemoteKeys.applyKeyFilter(this, config.keyFilter)`; therefore the config's key-filter setting determines whether key filtering is active.
+- `InputKeyService` also reads `app_keys`, but is a separate service and is not required for these mappings when `HomeKeyService` is used.
+- `HomeKeyService` is already declared in the pinned launcher's Android manifest.
+
+This is source-level confirmation that no extra helper APK or new launcher service is inherently required. It does not confirm that Clean Your TV currently enables this service for TCL, nor does it validate any particular remote's key codes.
+
+## Confirmed launcher configuration semantics
 
 - `settings_key_keycodes` is read by `HomeKeyService`; a matching press opens Android Settings (or the configured quick panel).
 - `app_keys` is read by both `HomeKeyService` and `InputKeyService`. An explicit mapping is checked before the built-in `KEYCODE_TV` / `KEYCODE_TV_INPUT` input-switcher behavior.
@@ -20,17 +30,17 @@ The launcher already has the required configuration vocabulary:
 
 ### TV / Guide
 
-Vendor keycode `4001` is documented on several TCL G08/G09/G10 remotes, but it is not a universal TCL constant. It may be used only when the device profile or an explicitly verified remote variant identifies that key. The target must be selected from installed, enabled packages; `com.tcl.tv` is preferred when present. Whether to launch the app or open its program guide is a product choice and must be explicit in the mapping.
+Vendor keycode 4001 is documented on several TCL G08/G09/G10 remotes, but it is not a universal TCL constant. It may be used only when the device profile or an explicitly verified remote variant identifies that key. The target must be selected from installed, enabled packages; `com.tcl.tv` is preferred when present. Whether to launch the app or open its program guide must be explicit in the mapping.
 
-Keycode `4020` is a separate TCL Channel / quick-menu key on some remotes. It must not be treated as a synonym for the TV key.
+Keycode 4020 is a separate TCL Channel / quick-menu key on some remotes. It must not be treated as a synonym for the TV key.
 
 ### Settings
 
-Keycode `83` is documented on several remotes, while at least one TCL variant uses `4077`. Never add `83` globally based only on the TCL brand. Use an exact model/remote profile or a user-confirmed mapping. Scancodes are preferable when the profile has a verified scancode.
+Keycode 83 is documented on several remotes, while at least one TCL variant uses 4077. Never add 83 globally based only on the TCL brand. Use an exact model/remote profile or a user-confirmed mapping. Scancodes are preferable when the profile has a verified scancode.
 
 ## Accessibility and rollback requirements
 
-The mapping requires a key-filtering accessibility service. The existing `HomeHelper` is not a substitute: its config deliberately sets `key_filter=false`, and it is a separate Home-redirection feature.
+The mapping requires a key-filtering accessibility service. The existing `HomeHelper` is not a substitute: its config deliberately sets `key_filter=false`, and it is a separate Home-redirection feature. Although its low-level accessibility operations exist, its watchdog/rollback behavior is specifically tied to its Home-redirection check (including a Home press); it must not be reused unchanged for remote-key remapping.
 
 Before binding a service:
 
