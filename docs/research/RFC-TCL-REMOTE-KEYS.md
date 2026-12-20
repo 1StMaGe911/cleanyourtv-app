@@ -33,9 +33,9 @@ This confirms source-level capability only. It does not prove that the service i
 4. Map the verified TV key to the installed and enabled Live TV application using a plain package target (not `guide:<package>`).
 5. Resolve the Live TV package using `LiveTvKeys.pick`; refuse the TV mapping if no package is available.
 6. Merge with existing launcher config without replacing user-owned key entries. On conflict, refuse and report the conflict.
-7. Add only the launcher's `HomeKeyService` to `enabled_accessibility_services`, preserving all unrelated entries and their order.
-8. Use compare-and-set writes. Do not turn `accessibility_enabled` on if doing so would bind unrelated services that were already listed.
-9. Provide an explicit disable/undo path that removes only the launcher's service and restores only settings owned by this feature.
+7. Require the user to enable the launcher's `HomeKeyService` manually in Android Accessibility settings; verify that it is listed and global accessibility is already on.
+8. Do not automatically write `enabled_accessibility_services` or change `accessibility_enabled` until a platform-supported transaction can guarantee that concurrent Settings changes are not lost.
+9. Provide an explicit disable/undo path only when the implementation can prove ownership of every value it restores; otherwise leave user-owned state untouched and explain the manual removal step.
 
 ## Compatibility gate
 
@@ -120,3 +120,10 @@ Do not wire automatic TCL service-list mutation or config replacement into produ
 The config path likewise needs a supported transaction boundary or a user-mediated, conflict-detecting flow with an honest limitation. A backup and post-write verification are necessary for recovery, but by themselves do not make a check-then-write sequence atomic.
 
 This limitation does not invalidate the pure merge and ownership-policy tests; it blocks their promotion into an automatic device-mutating plan until the execution contract is resolved.
+
+
+## Revised accessibility activation decision
+
+The earlier proposed automatic service-list append is blocked by the concurrency limitation above. The planner-local policy has been tightened: it accepts only a service that the user has already enabled and refuses all automatic service-list/global-setting mutations. The pure rollback arithmetic remains research-only and is not an executable rollback guarantee.
+
+This is a deliberate safety boundary, not a claim that the feature is complete. A later platform-supported transaction could reopen automatic activation; until then the proposed UX must include a manual Accessibility-settings step and a verification read.
