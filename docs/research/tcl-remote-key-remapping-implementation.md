@@ -83,3 +83,10 @@ Therefore the first release must not silently enable filtering on every TCL. The
 The pinned launcher includes `consume_volume_keys` and a `VolumeKeys` repeat timer, but this does not repair the G08/G09 Android 12 issue. The upstream device report `docs/devices/tcl-55p71b-g09-key-repeat.md` documents that the TV window policy handles and consumes Volume Up/Down inside Android's accessibility keyboard interceptor before an accessibility service or InputDispatcher repeat state receives the event. It also records a TCL G08 test where `consume_volume_keys=true` did not restore held-volume repeat. Thus `consume_volume_keys` must not be presented as a solution or enabled automatically for this feature.
 
 For those affected builds, the volume-repeat trade-off remains real unless a separately measured firmware-level workaround is found. The key-remapping implementation must keep this limitation visible and user-controlled.
+
+
+## Source audit: accessibility operations are not a ready-made TCL flow
+
+The fork already contains typed `Op.AccessibilityAdd` and `Op.AccessibilityRemove` operations, rendered as compare-and-set updates to `enabled_accessibility_services`. Their source comments and current planner usage place them under RFC-HELPER-1. The HomeHelper flow couples them to a Home-specific watchdog, a Home press, and a foreground-home check. Those checks do not establish that the Settings and TV keys were remapped correctly, so copying the HomeHelper flow would be unsafe and functionally wrong.
+
+Implementation must add a separate TCL lifecycle around the typed list-preserving operations (after confirming their build availability): prepare and verify launcher config first; verify the installed launcher identity; append only HomeKeyService; never switch accessibility on when doing so would bind unrelated services; and add explicit disable/undo that removes only this service. If activation or verification fails, roll back only feature-owned state. Do not turn accessibility off while another service remains in the list. This is still blocked on exact model/remote profiles and physical volume-repeat validation.
