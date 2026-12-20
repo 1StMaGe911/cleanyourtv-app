@@ -88,7 +88,11 @@ class HomeHelperFlowsTest {
         toFound(h, m)
         assertFalse(m.extras.value.helperOffer, "Xiaomi profile is not in the Home Helper support list")
         m.dispatch(SetupIntent.HomeHelper(true)); settle()
+        assertTrue(m.extras.value.helperOffer, "keep the row visible so an old selection can be cleared")
+        assertFalse(m.extras.value.helperOn, "unsupported profile must not plan the helper")
         assertFalse(h.planner.requests.filterIsInstance<PlanRequest.Setup>().last().choices.homeHelper)
+        m.dispatch(SetupIntent.HomeHelper(false)); settle()
+        assertFalse(m.extras.value.helperOffer, "hide the row after the old selection is cleared")
     }
 
     // S3 in Setup: accessibility off with another service listed, so the row is not offered.
