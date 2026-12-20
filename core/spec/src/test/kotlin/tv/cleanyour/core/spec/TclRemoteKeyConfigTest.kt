@@ -1,0 +1,96 @@
+package tv.cleanyour.core.spec
+
+import org.junit.Test
+import tv.cleanyour.core.model.PackageName
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class TclRemoteKeyConfigTest {
+    private val liveTv = PackageName("com.tcl.tv")
+
+    @Test fun addsOnlyVerifiedCodesAndPreservesOtherConfig() {
+        val original = LauncherConfigDoc(
+            settingsKeyKeycodes = listOf(17),
+            appKeys = listOf("4062:com.netflix.ninja", "scan:472:com.example.app"),
+            columns = 5,
+        )
+        val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+        assertEquals(listOf(17, 83), result.doc.settingsKeyKeycodes)
+        assertEquals(
+            listOf("4062:com.netflix.ninja", "scan:472:com.example.app", "4001:com.tcl.tv"),
+            result.doc.appKeys,
+        )
+        assertEquals(5, result.doc.columns)
+        assertEquals(original.appKeys, original.appKeys)
+    }
+
+    @Test fun identicalExistingMappingsAreIdempotent() {
+        val original = LauncherConfigDoc(
+            settingsKeyKeycodes = listOf(83),
+            appKeys = listOf("4001:com.tcl.tv"),
+        )
+        val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+        assertEquals(original, result.doc)
+    }
+
+    @Test fun refusesTvKeyAlreadyMappedToAnotherTarget() {
+        val original = LauncherConfigDoc(appKeys = listOf("4001:com.netflix.ninja"))
+        val result = assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+        assertEquals(original, original.copy())
+        assertEquals("TV keycode 4001 is already mapped to com.netflix.ninja", result.reason)
+    }
+
+    @Test fun refusesSettingsKeyAlreadyMappedAsAnAppKey() {
+        val original = LauncherConfigDoc(appKeys = listOf("83:com.example.app"))
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+    }
+
+    @Test fun refusesTvKeyAlreadyAssignedToSettings() {
+        val original = LauncherConfigDoc(settingsKeyKeycodes = listOf(4001))
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+    }
+
+    @Test fun refusesOverlappingOrInvalidCodes() {
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(LauncherConfigDoc(), setOf(4001), 4001, liveTv)
+        )
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(LauncherConfigDoc(), setOf(0), 4001, liveTv)
+        )
+    }
+
+    @Test fun symbolicEntriesFailClosedUntilResolved() {
+        assertIs<TclRemoteKeyConfig.Result.Rejected>(
+            TclRemoteKeyConfig.merge(
+                LauncherConfigDoc(appKeys = listOf("KEYCODE_NOTIFICATION:com.example.app")),
+                setOf(83), 4001, liveTv,
+            )
+        )
+    }
+
+    @Test fun scancodeEntriesArePreservedAndDoNotCollideWithKeycodes() {
+        val original = LauncherConfigDoc(appKeys = listOf("scan:561:com.example.app"))
+        val result = assertIs<TclRemoteKeyConfig.Result.Ready>(
+            TclRemoteKeyConfig.merge(original, setOf(83), 4001, liveTv)
+        )
+        assertEquals(listOf("scan:561:com.example.app", "4001:com.tcl.tv"), result.doc.appKeys)
+    }
+
+    @Test fun holdAndFrontEntriesParticipateInConflictChecks() {
+        for (entry in listOf("hold:4001:com.example.app", "front:4001:com.example.app")) {
+            assertIs<TclRemoteKeyConfig.Result.Rejected>(
+                TclRemoteKeyConfig.merge(LauncherConfigDoc(appKeys = listOf(entry)), setOf(83), 4001, liveTv)
+            )
+        }
+    }
+}
