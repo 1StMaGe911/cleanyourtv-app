@@ -141,3 +141,39 @@ The provider would need to validate the caller permission and allowed path, hash
 This is only a candidate contract, not an implementation recommendation yet. Before relying on it, the launcher audit must prove that every relevant writer to the config path is forced through the provider or otherwise excluded by file ownership/permissions; a provider-local lock cannot serialize an unrelated process that can directly modify the file. The API also needs crash tests around temporary-file creation, fsync, rename and result delivery. Until those guarantees are demonstrated and the launcher interface receives its own sign-off, the TCL config path must remain non-mutating.
 
 Source inspected: the exact pinned file above, not current upstream main.
+
+
+## Writer-closure audit: ThemeProvider CAS alone is insufficient
+
+The pinned launcher audit was extended to the shipped theme tools and the launcher's own config reader:
+
+- `Config.dir(Context)` resolves the overlay directory through `getExternalFilesDir(null)`; the active `config.json` is therefore in app-specific external storage, not private internal storage.
+- `ThemeProvider` writes to that same external directory, but its current `openFile(..., "w")` truncates the destination.
+- The pinned `tools/theme.sh` and `tools/theme.ps1` both define a `put` operation that first executes `rm -f $DIR/$name`, then tries `content write`, and falls back to `cp` if provider write fails. The scripts also perform direct deletes. This means a provider-local lock/CAS would not serialize the supported shell-side delete/copy fallback.
+- `Config.readOverlay()` reads the external overlay and keeps a normalized copy in the app's private files directory for the pre-mount case. That private copy is a read fallback, not the canonical overlay and not a transaction backup protocol.
+
+Consequently, a provider-side compare-and-replace method on the current external path is not sufficient by itself. A caller could mutate the file through the shell path outside the provider, including between the provider's digest check and rename. A process-local lock does not close that writer set.
+
+### Revised architecture gate
+
+Before a guarded overlay transaction can be approved, the launcher must establish a single enforceable writer boundary. Candidate direction for a separate launcher RFC:
+
+1. Make a private internal file under `Context.getFilesDir()` the canonical overlay, rather than the externally writable theme path.
+2. Keep the provider as the only supported mutation boundary for that canonical file; expose a narrow, permission-checked transaction call for config only.
+3. Define migration/read precedence for existing external `config.json` overlays and the private normalized cache. Migration must not silently overwrite a newer canonical file.
+4. Update `theme.sh`, `theme.ps1`, reset flows and any theme/gallery tooling to use the provider transaction API; remove direct destination `rm` and `cp` fallback for the canonical file.
+5. Confirm that no other launcher component or exported component writes the canonical file, and that ordinary callers cannot reach it through a filesystem path.
+6. Implement and test staged write, fsync, atomic replacement and crash recovery on supported Android TV filesystems.
+
+This is a candidate direction, not a decision that internal storage migration is backward-compatible or already supported. The existing external overlay must continue to be read safely until a migration design is reviewed. A provider CAS on the current external file must not be implemented or described as concurrency-safe.
+
+### Exact source evidence
+
+Pinned launcher files audited at `b06ab21105c49900cb1ed76b24414dba1e21d0db`:
+
+- `launcher/app/src/main/java/com/gathin/tvhome/Config.java`: `dir()` uses `getExternalFilesDir(null)`; `readOverlay()` reads the external config and writes a normalized private cache copy.
+- `launcher/app/src/main/java/com/gathin/tvhome/ThemeProvider.java`: provider writes and deletes in the external config directory.
+- `launcher/app/src/main/java/com/gathin/tvhome/ThemeFiles.java`: config.json is an allowed provider path.
+- `tools/theme.sh` and `tools/theme.ps1`: `put` removes the destination before provider write and falls back to shell `cp`; reset/delete paths also mutate the destination directly.
+
+The launcher implementation is unchanged. This audit adds no runtime behavior and does not authorize an operation-model or provider API change.
