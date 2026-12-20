@@ -13,8 +13,15 @@ internal object LookCarry {
     suspend fun of(d: ManageDeps, tvId: TvId): (LauncherConfigDoc) -> LauncherConfigDoc {
         val helper = HomeHelperFlows.carry(d, tvId)
         val snap = attempt { d.snapshots.latest(tvId) }.getOrNull()
-        val profile = d.tv(tvId)?.let { attempt { d.profileOf(it) }.getOrNull() }
+        val record = d.tv(tvId)
+        val profile = record?.let { attempt { d.profileOf(it) }.getOrNull() }
         val liveTv = snap?.let { LiveTvKeys.pick(profile, it.packages) }
-        return { doc -> LiveTvKeys.apply(helper(doc), liveTv) }
+        val facts = record?.facts
+        return { doc ->
+            val withLiveTv = LiveTvKeys.apply(helper(doc), liveTv)
+            if (snap != null && facts != null && liveTv != null) {
+                Tcl55C6KRemoteKeys.apply(withLiveTv, facts, snap, liveTv)
+            } else withLiveTv
+        }
     }
 }
