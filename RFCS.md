@@ -1,8 +1,8 @@
 # RFCs
 
-## RFC-TCL-TRANSACTION-OPS: transaction-safe TCL settings and overlay operations
+## RFC-TCL-TRANSACTION-OPS: transaction-safe TCL launcher config changes
 
-Proposed, not implemented. See [docs/research/RFC-TCL-TRANSACTION-OPS.md](docs/research/RFC-TCL-TRANSACTION-OPS.md). The proposal defines conditional ownership-aware updates for accessibility_enabled and config.json, including durable prior bytes, crash recovery and conflict refusal. Existing SettingsPut and PushAsset/inverse do not provide these guarantees. A truly atomic TV-side conditional primitive must be demonstrated; otherwise global accessibility changes remain manual. Fable sign-off is required before changing the frozen operation vocabulary or bundled launcher provider API. No production behavior changes in this proposal.
+Proposed, not implemented. See [docs/research/RFC-TCL-TRANSACTION-OPS.md](docs/research/RFC-TCL-TRANSACTION-OPS.md). The proposal is now limited to an ownership-aware config.json transaction with exact prior bytes, digest checks, crash recovery and conflict refusal. Accessibility service activation is manual and read-only: the app does not change the global accessibility flag or service list. The pinned ThemeProvider truncates writes, and the shipped theme scripts also delete/copy the external config outside the provider, so a provider-only CAS is insufficient. A single enforceable writer boundary and a separate launcher migration/API review are required. Fable sign-off is required before frozen operation vocabulary or bundled launcher APIs change. No production behavior changes.
 
 ## RFC-TCL-REMOTE-KEYS: profile-gated TCL remote-key remapping
 
