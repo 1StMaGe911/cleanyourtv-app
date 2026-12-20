@@ -63,7 +63,7 @@ class Tcl55C6KRemoteKeysTest {
         val result = Tcl55C6KRemoteKeys.apply(LauncherConfigDoc(), facts, snapshot, PackageName("com.mediatek.wwtv.tvcenter"))
         assertEquals(listOf(83), result.settingsKeyKeycodes)
         assertEquals(listOf("4001:com.mediatek.wwtv.tvcenter"), result.appKeys)
-        assertEquals(true, result.keyFilter)
+        assertEquals(true, HomeHelperKeys.keyFilterOf(result))
     }
 
     @Test fun doesNotAssumeTheCodesForOtherTclBoardsOrFirmware() {
