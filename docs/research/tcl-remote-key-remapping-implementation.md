@@ -77,3 +77,9 @@ Therefore the first release must not silently enable filtering on every TCL. The
 4. Add compare-and-set accessibility activation and rollback.
 5. Add property tests for accessibility preservation and config merge.
 6. Keep the feature unavailable in production until the compatibility matrix is populated and physical tests confirm Settings, TV/Guide, volume repeat, reboot persistence, and disable/undo behavior.
+
+## Re-check of the volume-repeat workaround
+
+The pinned launcher includes `consume_volume_keys` and a `VolumeKeys` repeat timer, but this does not repair the G08/G09 Android 12 issue. The upstream device report `docs/devices/tcl-55p71b-g09-key-repeat.md` documents that the TV window policy handles and consumes Volume Up/Down inside Android's accessibility keyboard interceptor before an accessibility service or InputDispatcher repeat state receives the event. It also records a TCL G08 test where `consume_volume_keys=true` did not restore held-volume repeat. Thus `consume_volume_keys` must not be presented as a solution or enabled automatically for this feature.
+
+For those affected builds, the volume-repeat trade-off remains real unless a separately measured firmware-level workaround is found. The key-remapping implementation must keep this limitation visible and user-controlled.
