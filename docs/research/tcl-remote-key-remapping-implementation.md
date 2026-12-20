@@ -174,3 +174,14 @@ The implementation audit confirms that the typed operations are usable building 
 Do not start a TCL planner by simply copying `helper()` / `helperOut()`. The existing add operation can be reused only after a TCL-specific profile and transaction are authorized. The strict rollback contract still needs a way to conditionally restore the global accessibility flag, and the config transport needs an ownership-aware compare-before-restore rule. If those guarantees cannot be expressed with current typed operations, add narrowly scoped typed operations with renderer, verifier, inverse, executor and property-test coverage; do not smuggle the behavior through `RawShell` or generic settings writes.
 
 The current codebase therefore supports a safe config merge and has reusable service-list primitives, but it does not yet provide the complete TCL activation/disable transaction. No production behavior is enabled by this audit.
+
+## Audit: launcher overlay writes are not conditional updates
+
+The existing `FileOverlayTransport.writePlanSteps` emits `PushAsset(config, CONFIG, ...)`, then restarts the launcher. The renderer verifies the resulting SHA-256, but the operation does not compare the file's current digest with the digest observed when the plan was created. It also does not retain the previous config bytes as a rollback asset when the file already existed: the generic inverse for a push removes only a file that was absent before the push.
+
+Consequently, the existing theme transport cannot implement the transaction above by itself. A TCL feature must not claim that it can restore a prior user config merely because it has the prior parsed document in the phone snapshot. Before activation is implemented, the design needs one of these explicit mechanisms:
+
+- a typed overlay compare-and-set operation that checks the expected current digest on the TV before replacing the config, plus a verified backup blob for rollback; or
+- a transaction-specific backup-and-write protocol that first reads and stores the exact current bytes, verifies the expected digest again at write time, and restores only while the current digest still equals the feature's written digest.
+
+The operation, backup identity and expected/written digests must survive process death in the journal. If the launcher config changes concurrently, activation or disable must stop with a conflict; it must never push a stale whole-document snapshot over the newer file. The ordinary theme path remains unchanged.
