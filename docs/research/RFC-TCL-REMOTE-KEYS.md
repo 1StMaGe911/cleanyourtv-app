@@ -127,3 +127,45 @@ This limitation does not invalidate the pure merge and ownership-policy tests; i
 The earlier proposed automatic service-list append is blocked by the concurrency limitation above. The planner-local policy has been tightened: it accepts only a service that the user has already enabled and refuses all automatic service-list/global-setting mutations. The pure rollback arithmetic remains research-only and is not an executable rollback guarantee.
 
 This is a deliberate safety boundary, not a claim that the feature is complete. A later platform-supported transaction could reopen automatic activation; until then the proposed UX must include a manual Accessibility-settings step and a verification read.
+
+
+## Follow-up design: launcher-owned conditional config replacement
+
+The app-side audit does not identify a safe way to make `PushAsset` conditional. `ThemeProviderLines.WRITE_TEMPLATE` stages bytes and invokes `content write`, but the provider API exposed to the shell has no expected-digest argument and no transaction result distinguishing a stale file from a successful replacement. A shell-side `sha256sum` followed by `content write` remains a check-then-write race.
+
+A possible platform boundary is a new, narrowly scoped method on the bundled launcher's existing ThemeProvider, invoked through Android's `content call` interface. This is a proposal only; it is not implemented and needs launcher-owner/Fable review before any frozen interface or provider contract changes.
+
+The method would accept only:
+- the fixed `config.json` document name;
+- an expected current SHA-256, or an explicit expected-absent marker;
+- a staged input path from the launcher's existing private staging protocol;
+- a transaction token for idempotent retry/recovery.
+
+Inside the provider process it would:
+1. Validate the caller permission, fixed document name, token and digest grammar.
+2. Serialize all provider-owned config mutations through one provider-side transaction boundary.
+3. Re-read the current config bytes and compare their digest (including absence) with the expected value.
+4. Return a structured conflict without writing if the expected value differs.
+5. Read the staged bytes, validate their size and proposed digest, write a temporary file in the launcher's own directory, flush it, and atomically replace `config.json`.
+6. Return the actual resulting digest and a transaction receipt; repeating the same token and payload must be idempotent, while reusing a token with different inputs must fail.
+7. Expose a matching conditional restore method that accepts the transaction receipt and prior bytes, and restores only while the live digest still equals the transaction's written digest.
+
+Important boundary: this can serialize and protect writes that go through the provider. It cannot promise exclusion against arbitrary direct filesystem writers that bypass the provider. Therefore the TCL path must not use the current shell-copy fallback after a provider transaction conflict or error. If the launcher cannot make all supported config writes participate in the same provider transaction boundary, the product must describe the remaining limitation and avoid claiming race-free protection against those writers.
+
+The app-side typed operation would remain a separate frozen-model change after sign-off. It would carry the expected digest/absence, proposed blob, transaction token and route; journal the provider receipt and exact prior bytes; verify the returned digest; and use a conditional restore operation on undo/recovery. The normal theme `PushAsset` path must remain unchanged.
+
+### Required tests before implementation approval
+
+- Matching expected digest commits the replacement and returns the new digest.
+- Stale expected digest returns conflict and leaves bytes untouched.
+- Expected absence distinguishes missing file from an empty file.
+- Same transaction token and same payload is idempotent after retry/process restart.
+- Same token with different payload is rejected.
+- Interrupted temporary write never exposes a truncated config.
+- Restore succeeds only while the current digest is the transaction's written digest.
+- A later provider-mediated edit causes restore conflict and is preserved.
+- Provider authorization rejects ordinary callers.
+- The TCL planner never falls back to the existing unconditional `content write` / shell-copy sequence after a CAS conflict.
+- Journal recovery can distinguish not-started, committed, already-committed and conflicting transactions without guessing.
+
+This proposal does not remove the manual Accessibility-settings requirement. The app must continue to require the user-enabled HomeKeyService to be present and global accessibility to be on; it must not mutate either setting automatically.
