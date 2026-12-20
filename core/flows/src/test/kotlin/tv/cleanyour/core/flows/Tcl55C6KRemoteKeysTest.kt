@@ -5,6 +5,7 @@ import tv.cleanyour.core.model.HomeClaimant
 import tv.cleanyour.core.model.HomeResolution
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.spec.LauncherConfigDoc
+import tv.cleanyour.core.spec.HomeHelperKeys
 import tv.cleanyour.core.store.SnapshotCodec
 import tv.cleanyour.testing.fixtures.Samples
 import kotlin.test.Test
