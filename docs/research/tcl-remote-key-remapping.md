@@ -32,6 +32,19 @@ Sources:
 
 Important distinction: 4020 is documented as the TCL Channel / quick-menu key on some remotes, not as a universal TV/CN key. It must not be used as the TV button mapping by default.
 
+### Newer 55C6K G08 Android 14 field report (external, single-session evidence)
+
+A separate 2026 field report for a TCL 55C6K G08 / Google TV 14 unit in India records a different physical-button interpretation from the older generic examples:
+
+- CH rocker/button produced Android keycode `4001` and was remapped to Moonlight.
+- TCL Channel produced `4020` and was remapped to Stremio.
+- Input produced `KEYCODE_TV_INPUT`, which TCL firmware routed to `com.tcl.suspension` before accessibility services could intercept it.
+- A second 55C6K G08 unit in Vietnam on the same reported firmware had the real Input, Settings, app and microphone buttons working with the stock launcher disabled and no key helper enabled; volume repeat also remained normal.
+
+This is valuable evidence for the 55C6K family, but it is not a universal remote profile: the report covers two units, different regions, and a single owner's test sessions. In particular, it demonstrates that `4001` may represent the CH control rather than a dedicated TV/Guide-labelled key. The Settings keycode is not specified in that report. Do not silently map `4001` to a user-facing TV/Guide button without confirming the actual remote layout and exact remote variant.
+
+Source report: `karlohrvacic/cleanyourtv`, commit `311a34b164034514fb1fe0bd526a32b1b46f9070`, `examples/tcl-65c6k-google-tv/README.md`. This is external, newer evidence and is not part of this fork's pinned launcher source.
+
 ### Live TV app versus program guide
 
 The launcher treats these targets differently:
