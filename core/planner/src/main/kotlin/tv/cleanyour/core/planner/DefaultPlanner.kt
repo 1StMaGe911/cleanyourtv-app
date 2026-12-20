@@ -14,6 +14,7 @@ import tv.cleanyour.core.model.Op
 import tv.cleanyour.core.model.PackageGroup
 import tv.cleanyour.core.model.PackageName
 import tv.cleanyour.core.model.PackageState
+import tv.cleanyour.core.model.Platform
 import tv.cleanyour.core.model.Prior
 import tv.cleanyour.core.model.Profile
 import tv.cleanyour.core.model.Quirk
@@ -259,6 +260,11 @@ class DefaultPlanner(
                 is ProfileResolution.None -> r.stockLaunchers
             }
             val choices = req.choices
+            val inputKeySupported = when (val r = req.resolution) {
+                is ProfileResolution.Exact -> r.profile.platform == Platform.ANDROID_TV
+                is ProfileResolution.BrandSureSet -> r.sureSet.isNotEmpty() && r.sureSet.all { it.platform == Platform.ANDROID_TV }
+                is ProfileResolution.None -> false
+            }
             val covered = mutableSetOf<PackageName>()
             var disabled = 0
             fun wanted(pkg: PackageName, default: GroupDefault): Boolean = when (default) {
@@ -340,7 +346,7 @@ class DefaultPlanner(
             // RFC-HELPER-1: the helper and the switch are two answers to one question, never both.
             if (choices.homeHelper && choices.takeover) { refuse(REASON_HELPER_AND_SWITCH); return }
             if (choices.homeHelper && choices.inputKeyService) { refuse("Home button helper and remote buttons helper cannot be enabled together"); return }
-            if ((choices.takeover || choices.homeHelper) && config != null && (launcherSteps || installed(launcher.pkg))) {
+            if ((choices.takeover || choices.homeHelper || choices.inputKeyService) && config != null && (launcherSteps || installed(launcher.pkg))) {
                 val overlayGone = !installed(launcher.pkg) || replacesLauncher   // a fresh install, or the uninstall took its files
                 // RFC-THEME-1: the launcher the look reaches is the one this plan installs, else the one on the TV.
                 val version = if (launcherSteps) req.launcher.versionCode else state(launcher.pkg)?.versionCode
@@ -348,7 +354,7 @@ class DefaultPlanner(
             }
             if (choices.takeover) takeover(req.launcher, profile, stockLaunchers, launcherSteps, choices.wizardWifi)
             if (choices.homeHelper) helper(req.launcher, profile, stockLaunchers, launcherSteps, config)
-            if (choices.inputKeyService) inputKey(req.launcher, launcherSteps)
+            if (choices.inputKeyService) inputKey(req.launcher, launcherSteps, inputKeySupported)
             homeSwitchRows()
             val curtain = req.curtain
             // RF-PROFILES-63 P1: the curtain is an app like the launcher (minSdk TV_MIN_SDK); below it there is none.
@@ -635,7 +641,11 @@ class DefaultPlanner(
 
         // Opt-in remote input-key helper. The service is appended by compare-and-set; accessibility
         // is enabled only when no other app's service would be activated as a side effect.
-        fun inputKey(artifact: LauncherArtifact, launcherInstalledByPlan: Boolean) {
+        fun inputKey(artifact: LauncherArtifact, launcherInstalledByPlan: Boolean, supported: Boolean) {
+            if (!supported || snapshot.facts.installRefusal || snapshot.facts.sdk < TV_MIN_SDK) {
+                refuse("the remote buttons helper is available only on supported Android TV models that can install the launcher")
+                return
+            }
             val current = state(launcher.pkg)
             if (!launcherInstalledByPlan && !(current != null && current.signer == artifact.signer)) {
                 refuse("the new home screen is not installed and the plan does not install it")

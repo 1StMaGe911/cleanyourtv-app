@@ -976,10 +976,15 @@ class SetupMachine(
         val helperStock = helperStock(snap, block)
         val helper = helperStock != null && draft.homeHelper
         val possible = block == HomeBlock.NONE && !helper
+        val inputKeySupported = when (res) {
+            is ProfileResolution.Exact -> res.profile.platform == Platform.ANDROID_TV
+            is ProfileResolution.BrandSureSet -> res.sureSet.isNotEmpty() && res.sureSet.all { it.platform == Platform.ANDROID_TV }
+            is ProfileResolution.None -> false
+        }
         val choices = Choices(
             kept = draft.kept, extraOff = draft.extraOff, dock = dock,
             theme = theme,
-            installLauncher = possible || helper || (draft.inputKeyService && installed?.signer == launcher.signer), takeover = possible, homeHelper = helper,
+            installLauncher = possible || helper || draft.inputKeyService, takeover = possible, homeHelper = helper,
             inputKeyService = deps.inputKeyService && draft.inputKeyService && !helper,
             replaceLauncherSigner = installed?.signer?.let { it != launcher.signer } ?: false,
             keepDebuggingOn = draft.keepDebuggingOn,
@@ -1010,7 +1015,8 @@ class SetupMachine(
         lookContext = LookContext(apps = lookApps, others = candidates.filter { it.pkg !in kept }, mine = mine, new = new, tv = tvLook, cards = cards,
             keyNames = keyNames, dockChosen = draft.dock != null)
         val sheet = mutableExtras.value.look?.let { drafts.refresh(it, lookContext) } ?: drafts.open(choice, lookContext)
-        val look = if (!possible && !helper) null else attempt { val (doc, w) = drafts.docOf(sheet, dock, cards, lookContext)
+        val inputKey = deps.inputKeyService && draft.inputKeyService && !helper
+        val look = if (!possible && !helper && !inputKey) null else attempt { val (doc, w) = drafts.docOf(sheet, dock, cards, lookContext)
             Look.encode(deps.encoder, deps.blobs, Tcl55C6KRemoteKeys.apply(LiveTvKeys.apply(if (helper) HomeHelperKeys.with(doc, helperStock!!.pkg) else doc, liveTv), deviceFacts ?: snap.facts, snap, liveTv), w) }
             .onFailure { deps.log.line("setup: the look could not be encoded, planned without it") }.getOrNull()
         // What Manage starts from once the run pushed it, saved as the Look sheet saves it, in the new
@@ -1056,7 +1062,7 @@ class SetupMachine(
                 mutableExtras.update {
                     it.copy(commands = commandsOf(r.plan), unknownModel = res !is ProfileResolution.Exact, homePossible = possible, homeBlock = block,
                         helperOffer = helperStock != null || (deps.homeHelper && draft.homeHelper), helperOn = helper,
-                        inputKeyOffer = deps.inputKeyService && !helper && !HomeHelper.listed(snap) && (possible || installed?.signer == launcher.signer), inputKeyOn = draft.inputKeyService,
+                        inputKeyOffer = deps.inputKeyService && inputKeySupported && !helper && !HomeHelper.listed(snap) && !snap.facts.installRefusal && snap.facts.sdk >= DefaultPlanner.TV_MIN_SDK, inputKeyOn = draft.inputKeyService,
                         noScreenLock = !deps.screenLock.available(), draft = draft, dock = dock.map { p -> AppChoice(p, label(p)) }, apps = apps,
                         dockColumns = columns, look = sheet, ownPicture = own, ownDim = saved?.dim ?: OwnPicture.DEFAULT_DIM,
                         newPicture = photo?.ref, newDim = photo?.dim ?: OwnPicture.DEFAULT_DIM, waiting = DockLayers.waiting(kept.size, columns),
