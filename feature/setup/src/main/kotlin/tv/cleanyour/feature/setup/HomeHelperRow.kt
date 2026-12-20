@@ -58,3 +58,44 @@ internal fun ColumnScope.HomeHelperConsent(onYes: () -> Unit, onNo: () -> Unit) 
         TertiaryButton(stringResource(R.string.helper_consent_no), onNo)
     }
 }
+
+ 
+// The remote-buttons helper is independent of the TV brand/profile. It is opt-in and asks for
+// explicit consent because Android accessibility is a device-wide setting.
+@Composable
+internal fun ColumnScope.InputKeyHelperGroup(extras: SetupExtras, actions: SetupActions) {
+    if (!extras.inputKeyOffer) return
+    var consent by remember { mutableStateOf(false) }
+    Overline(stringResource(R.string.input_key_group), Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp))
+    ListGroup {
+        SwitchRow(
+            stringResource(R.string.input_key_row), extras.inputKeyOn,
+            { on -> if (on) consent = true else actions.intent(SetupIntent.InputKeyService(false)) },
+            subtitle = stringResource(if (extras.inputKeyOn) R.string.input_key_row_on else R.string.input_key_row_note),
+        )
+    }
+    if (consent) {
+        CytBottomSheet({ consent = false }) {
+            InputKeyConsent(
+                onYes = { consent = false; actions.intent(SetupIntent.InputKeyService(true)) },
+                onNo = { consent = false },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.InputKeyConsent(onYes: () -> Unit, onNo: () -> Unit) {
+    SheetHeader(stringResource(R.string.input_key_consent_title))
+    for (id in listOf(
+        R.string.input_key_consent_what,
+        R.string.input_key_consent_privacy,
+        R.string.input_key_consent_limit,
+    )) {
+        Body(stringResource(id), Modifier.padding(top = 12.dp))
+    }
+    ActionColumn(Modifier.padding(top = 20.dp, bottom = 16.dp)) {
+        PrimaryButton(stringResource(R.string.input_key_consent_yes), onYes)
+        TertiaryButton(stringResource(R.string.input_key_consent_no), onNo)
+    }
+}
