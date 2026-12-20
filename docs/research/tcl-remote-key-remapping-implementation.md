@@ -94,3 +94,67 @@ For those affected builds, the volume-repeat trade-off remains real unless a sep
 The fork already contains typed `Op.AccessibilityAdd` and `Op.AccessibilityRemove` operations, rendered as compare-and-set updates to `enabled_accessibility_services`. Their source comments and current planner usage place them under RFC-HELPER-1. The HomeHelper flow couples them to a Home-specific watchdog, a Home press, and a foreground-home check. Those checks do not establish that the Settings and TV keys were remapped correctly, so copying the HomeHelper flow would be unsafe and functionally wrong.
 
 Implementation must add a separate TCL lifecycle around the typed list-preserving operations (after confirming their build availability): prepare and verify launcher config first; verify the installed launcher identity; append only HomeKeyService; never switch accessibility on when doing so would bind unrelated services; and add explicit disable/undo that removes only this service. If activation or verification fails, roll back only feature-owned state. Do not turn accessibility off while another service remains in the list. This is still blocked on exact model/remote profiles and physical volume-repeat validation.
+
+
+## Dedicated TCL lifecycle: transaction contract
+
+This section defines the planner contract before any production implementation. It deliberately does not reuse the HomeHelper guarded section or watchdog.
+
+### State that must be captured
+
+The planner must snapshot these values before creating a plan:
+
+- the exact raw value of `enabled_accessibility_services` (including whether the setting was absent, empty, or the literal string `null`);
+- the exact raw value of `accessibility_enabled`;
+- whether the exact `HomeKeyService` component is already present in the service list;
+- whether the launcher package is installed, enabled, and matches the expected signer/version;
+- the current launcher overlay and the exact pre-merge `settings_key_keycodes` / `app_keys` values;
+- the verified model + remote profile identifier and its evidence revision.
+
+A missing or malformed accessibility-list value is not equivalent to an empty list. If the list cannot be parsed without loss, refuse.
+
+### Enable transaction
+
+The planner should emit a single ordered, rollback-capable feature group:
+
+1. Revalidate the model/remote profile, platform exclusion rules, package state, signer, and selected Live TV package against the plan snapshot. Unknown or changed facts refuse.
+2. Produce the merged launcher config using the pure phase-one merge. Reject any key collision. Persist the config using the existing config transport and verify the resulting overlay is the exact expected merged document before changing accessibility state.
+3. If the service is not already listed, append only the exact component using a compare-and-set operation whose expected value is the captured raw list. Never replace, sort, normalize, or deduplicate other entries.
+4. If accessibility was already enabled, leave it enabled. If it was off or absent, enable it only when the captured list had no unrelated entries. If unrelated entries exist, refuse before making any change: enabling accessibility would activate those services too.
+5. Re-read the service list and accessibility flag. Success requires our exact component to be listed and accessibility to be enabled. Do not infer success from the shell command's exit code alone.
+6. Persist feature ownership in the existing journal: whether this feature added the component, whether it changed the global accessibility flag, and the exact prior values. A pre-existing component is never considered feature-owned.
+
+If step 3 or later fails, rollback only writes whose current value still equals the value written by this transaction. Remove our component only if this transaction added it. Restore the accessibility flag only if this transaction changed it, the service list is now empty, and no unrelated service has appeared. Restore the previous config only if the current config still equals the transaction's merged config; if another writer changed it, stop and report a conflict rather than overwrite newer user data.
+
+### Disable / undo transaction
+
+1. Read the current service list and remove only the exact HomeKeyService component with compare-and-set. Preserve all other entries byte-for-byte and in order.
+2. Do not remove the service if it was present before this feature was enabled (it is not feature-owned).
+3. Turn accessibility off only if the journal proves this feature changed it from off to on, the current flag is still on, and the post-removal service list is empty. If any other service remains, leave accessibility on.
+4. Restore the prior key mappings only when the current mappings still equal the values written by this feature. If the user or another app has edited the mappings since activation, preserve the current document and report that manual reconciliation is needed.
+5. Clear the feature-owned journal only after the disable transaction has been verified. Repeated disable must be idempotent.
+
+### Required failure-injection tests
+
+The planner and executor tests must cover failure after every write boundary, not just the happy path:
+
+- config write fails before service-list change;
+- service-list compare-and-set loses a race;
+- accessibility enable fails after our component was appended;
+- verification finds the component missing or the flag still off;
+- a third-party service is added between activation and rollback;
+- the user edits launcher config between activation and disable;
+- the component was already listed before activation;
+- accessibility was already enabled before activation;
+- accessibility was off but another service was already listed;
+- repeated enable/disable and process restart between any two steps.
+
+The executor must use the same compare-and-set semantics for rollback as for forward writes. A rollback is not permission to restore a stale whole-list snapshot over a concurrent user change.
+
+### Explicit non-goals
+
+- No automatic enabling for all TCL devices.
+- No inference of keycodes from brand, marketing family, or Android version alone.
+- No enabling of the separate `InputKeyService` unless a future verified profile proves it is needed.
+- No automatic `consume_volume_keys` workaround.
+- No silent change to the user's global accessibility state when unrelated services are listed.
