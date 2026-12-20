@@ -113,3 +113,31 @@ The current provider:
 - deletes the destination directly.
 
 This confirms that the current provider API cannot safely implement the proposed transaction. A provider-side API change is required for the THEME_PROVIDER route. A viable design to evaluate is a staged write: accept an expected prior digest, write into a sibling temporary file, verify the staged digest, re-check the live destination digest immediately before commit, and atomically rename the staged file into place. Rollback would use the same guarded staged-commit path with the recorded prior bytes. The exact Android API and atomic-rename behavior must be verified on supported filesystems and tested on Android TV firmware; this paragraph is a design candidate, not an implementation claim.
+
+
+## Pinned ThemeProvider source audit
+
+The bundled launcher pin `b06ab21105c49900cb1ed76b24414dba1e21d0db` was inspected directly at `launcher/app/src/main/java/com/gathin/tvhome/ThemeProvider.java`.
+
+The current provider does **not** expose a conditional replace operation:
+
+- `openFile(uri, mode)` opens the target with `MODE_CREATE | MODE_TRUNCATE` whenever the mode contains `w`; it truncates the existing file before the caller writes replacement bytes.
+- `delete(...)` deletes the target (or a whole wallpaper collection); it does not compare a digest or transaction identity.
+- `insert(...)` returns null and `update(...)` returns 0.
+- There is no provider-side digest check, temporary-file staging, atomic rename, compare-and-replace method, or transaction token.
+
+Therefore the existing `content write` path cannot be upgraded into a safe replace merely by adding a phone-side preflight hash. It would still be a separate read followed by a truncating write.
+
+### Candidate provider API for a separately approved launcher change
+
+If the product later chooses automatic config replacement, a launcher-side API could expose one narrow `call` method for `config.json` only, for example `replaceConfigIfDigest`, with:
+- expected digest or an explicit `ABSENT` sentinel;
+- replacement bytes supplied through a bounded file descriptor / staged content URI;
+- a transaction token for idempotent retry and recovery;
+- a result distinguishing `APPLIED`, `ALREADY_APPLIED`, `CONFLICT`, and hard I/O failure.
+
+The provider would need to validate the caller permission and allowed path, hash the current file, write replacement bytes to a same-directory temporary file, fsync, atomically rename, and verify the resulting digest before returning. Rollback would use the same primitive with the transaction's recorded written digest as the expected current digest and the durable prior bytes as the replacement (or an explicit delete-if-digest-matches for an originally absent file).
+
+This is only a candidate contract, not an implementation recommendation yet. Before relying on it, the launcher audit must prove that every relevant writer to the config path is forced through the provider or otherwise excluded by file ownership/permissions; a provider-local lock cannot serialize an unrelated process that can directly modify the file. The API also needs crash tests around temporary-file creation, fsync, rename and result delivery. Until those guarantees are demonstrated and the launcher interface receives its own sign-off, the TCL config path must remain non-mutating.
+
+Source inspected: the exact pinned file above, not current upstream main.
