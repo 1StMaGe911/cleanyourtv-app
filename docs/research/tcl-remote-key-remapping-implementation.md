@@ -275,3 +275,36 @@ The eventual TCL disable/rollback sequence must be ownership-aware and ordered:
 4. Verify each resulting value and record conflicts without overwriting user changes.
 
 A crash between any two steps must be recoverable from a durable transaction record. If the current state cannot prove ownership, leave it unchanged and report a conflict. All three policy objects are prototypes only; none is wired into the production planner or engine.
+
+
+## Safety decision: TCL must not toggle the TV-wide accessibility switch
+
+The first accessibility policy prototype allowed a future transaction to set `accessibility_enabled=1` when the service list was empty. That is now deliberately rejected. The TCL policy only permits appending HomeKeyService when accessibility is already enabled. It never writes the global `accessibility_enabled` setting.
+
+Reason: the setting is TV-wide, not owned by this feature. Enabling it can activate services already present in the list, and disabling it during rollback can switch off a service the user enabled while the TCL feature was active. The current SettingsProvider command path has no atomic compare-and-set primitive, so a read/check/write/read sequence must not be presented as a concurrency-safe CAS. Leaving accessibility enabled after feature removal is also not a valid automatic rollback policy.
+
+Consequences:
+
+- If accessibility is off, the TCL remote-key feature refuses activation and leaves all settings unchanged. The user must enable accessibility through the TV's own settings first.
+- If accessibility is already on, the feature may append only its own service using the existing service-list compare-and-set operation.
+- On disable/rollback, remove only the service this transaction demonstrably added and only if the service list still matches the transaction's written value. Never change the global accessibility switch.
+- This is intentionally more restrictive than the initial prototype; it avoids collateral activation/deactivation of unrelated accessibility services.
+
+## Existing overlay backup data and required typed operation boundary
+
+The planner already places the exact `snapshot.launcherOverlay` bytes in `Prior.overlay` for the config push when the overlay existed. `OpJson.encodePrior` serializes those bytes as Base64, and both plan persistence and the write-ahead journal retain the prior. This is a usable backup source; it does not by itself provide safe restoration.
+
+A future overlay operation still needs to:
+1. Carry the expected current digest (or expected absence) and the proposed digest.
+2. On the TV, refuse if the live digest differs from the plan's expected digest.
+3. Write the proposed bytes and verify the resulting digest.
+4. On rollback, restore the exact `Prior.overlay` bytes only if the live digest still equals the digest written by this transaction; if the prior file was absent, remove it only under that same ownership check.
+5. Persist enough operation data in the journal to recover safely after process death. A torn/incomplete transaction must stop on conflict rather than guess.
+
+The existing `Prior.overlay` byte array is already journaled with the step's Begin record, so a separate backup file is not necessarily required for the initial implementation. The operation must nevertheless retain the expected and written digests so the bytes cannot be restored over a later user edit.
+
+## Frozen-interface gate for production operations
+
+`core/model/.../model/Ops.kt` and `core/model/.../model/Model.kt` explicitly declare their vocabulary and value types frozen. New overlay or conditional-setting verbs cannot be added as casual implementation details: they require a short RFC and Fable sign-off, then coordinated updates to the model vocabulary, renderer, JSON codec, plan codec, executor, recovery/undo logic, and golden/property tests.
+
+For the global accessibility switch, the safer TCL design above avoids needing a new conditional-setting verb at all. The overlay still needs a narrowly typed ownership-aware write/restore operation; this must not be smuggled through `RawShell` or change the ordinary theme transport.
