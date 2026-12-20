@@ -84,7 +84,7 @@ Any change to the frozen launcher interface requires the repository's stated RFC
 
 Phase 1: pure planner/config merge and tests; no production activation.
 
-Phase 2: reversible accessibility operations and tests; still disabled by default.
+Phase 2: only after a platform-supported transaction boundary exists, evaluate a separately reviewed accessibility lifecycle; otherwise keep manual activation and read-only verification.
 
 Phase 3: enable only exact model/firmware profiles with physical test evidence and approved UX for the volume-repeat trade-off.
 
@@ -101,9 +101,9 @@ For affected firmware the known choices remain a product trade-off: keep the sto
 
 ## Existing accessibility operations: exact reuse boundary
 
-A source audit of the fork's current planner confirms that `Op.AccessibilityAdd` and `Op.AccessibilityRemove` are implemented by `ShellRenderer` as compare-and-set list operations. They were introduced under RFC-HELPER-1 for the Home-button helper, not as a complete generic accessibility-service lifecycle. The existing `HomeHelper` planner surrounds them with a Home-specific watchdog, presses Home, and judges success by the foreground home activity. That guard cannot validate remote-key remapping.
+A source audit confirms that `Op.AccessibilityAdd` and `Op.AccessibilityRemove` perform shell-side read/compare/write list updates. They preserve unrelated entries when the observed list remains stable, but the compare and write are separate SettingsProvider commands. They are not atomic against Settings UI or third-party writers.
 
-A TCL implementation therefore needs its own planner lifecycle and tests. It may reuse the typed list-preserving primitives only after verifying their exact runtime/build availability, but must not reuse the Home-specific watchdog or its success condition. The new flow must stage the launcher config, verify the expected launcher package/signature, append only `HomeKeyService`, and provide an explicit disable/undo path. It may switch `accessibility_enabled` on only when the feature can prove that no unrelated listed service would be activated; it must never disable accessibility while another service remains listed. Failure at any step must leave unrelated accessibility entries and user-owned config unchanged.
+These operations were introduced under RFC-HELPER-1 for the Home-button helper. The HomeHelper planner surrounds them with a Home-specific watchdog, presses Home, and judges success by the foreground home activity. That guard cannot validate remote-key remapping. The operations are therefore neither a generic TCL lifecycle nor a basis for claiming race-free ownership.
 
 ## Concurrency limitation: shell compare-then-write is not atomic
 
