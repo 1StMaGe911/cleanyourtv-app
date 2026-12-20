@@ -1,0 +1,69 @@
+# TCL remote-key remapping: implementation contract
+
+Status: research and design only. This document does not enable key remapping in a build.
+
+## Scope
+
+The first supported target is an international TCL Android TV / Google TV device. The rule must not run on TCL China firmware without Google Mobile Services, VIDAA, Roku TV, or another manufacturer's television. The current broad detector `TclGoogleTv.applies` is a Google TV warning predicate, not sufficient authorization for changing remote keys.
+
+## Confirmed launcher behavior
+
+The launcher already has the required configuration vocabulary:
+
+- `settings_key_keycodes` is read by `HomeKeyService`; a matching press opens Android Settings (or the configured quick panel).
+- `app_keys` is read by both `HomeKeyService` and `InputKeyService`. An explicit mapping is checked before the built-in `KEYCODE_TV` / `KEYCODE_TV_INPUT` input-switcher behavior.
+- A target `guide:<package>` opens the Android TV programs directory in that app. A plain package target launches the app. These are different actions and must not be conflated.
+- A scancode mapping takes precedence over a keycode mapping.
+- `HomeKeyService` handles Settings and `app_keys` itself. A second key-filtering service is not inherently required for those two mappings.
+
+## Key identification policy
+
+### TV / Guide
+
+Vendor keycode `4001` is documented on several TCL G08/G09/G10 remotes, but it is not a universal TCL constant. It may be used only when the device profile or an explicitly verified remote variant identifies that key. The target must be selected from installed, enabled packages; `com.tcl.tv` is preferred when present. Whether to launch the app or open its program guide is a product choice and must be explicit in the mapping.
+
+Keycode `4020` is a separate TCL Channel / quick-menu key on some remotes. It must not be treated as a synonym for the TV key.
+
+### Settings
+
+Keycode `83` is documented on several remotes, while at least one TCL variant uses `4077`. Never add `83` globally based only on the TCL brand. Use an exact model/remote profile or a user-confirmed mapping. Scancodes are preferable when the profile has a verified scancode.
+
+## Accessibility and rollback requirements
+
+The mapping requires a key-filtering accessibility service. The existing `HomeHelper` is not a substitute: its config deliberately sets `key_filter=false`, and it is a separate Home-redirection feature.
+
+Before binding a service:
+
+1. Read `enabled_accessibility_services` and `accessibility_enabled`.
+2. Append only the required launcher's service using compare-and-set; preserve every unrelated service and its order.
+3. Do not switch accessibility on if doing so would also bind unrelated services that were previously listed while accessibility was off.
+4. Record the exact prior values and provide a guarded rollback / explicit disable path.
+5. Never overwrite user-defined `settings_key_keycodes` or `app_keys`; merge only when there is no conflicting key, otherwise refuse and explain the conflict.
+
+## Volume repeat is a release blocker
+
+Some TCL firmware (including reported G08/G09 Android 12 devices) loses volume-key auto-repeat while any accessibility key-filter service is bound. This has also been observed with only `HomeKeyService` bound. `key_filter=false` avoids filtering but also disables remote remapping.
+
+Therefore the first release must not silently enable filtering on every TCL. The planner needs an explicit compatibility allowlist backed by model/firmware tests, or a clear opt-in that warns that volume long-press may become one-step. A generic brand check is insufficient.
+
+## Required automated tests before implementation is enabled
+
+- International TCL Google TV with verified profile: exact key mappings are added without changing unrelated config.
+- TCL China / no-GMS: no mapping and no accessibility operation.
+- Non-TCL Google TV: no mapping.
+- TCL Android TV without Google TV launcher: no mapping until a separate, verified profile exists.
+- No installed/enabled TCL Live TV package: no TV mapping.
+- Existing conflicting key mapping: planner refuses rather than replacing it.
+- Existing unrelated accessibility service(s): preserved byte-for-byte and in order.
+- Accessibility disabled with unrelated service listed: planner refuses to turn it on.
+- Undo/disable: removes only our service and restores only values owned by this feature.
+- Volume-repeat-affected model/firmware: feature remains off unless the user explicitly accepts the limitation or a tested workaround exists.
+
+## Implementation sequence
+
+1. Add a dedicated TCL key-remap planner feature, separate from `HomeHelper`.
+2. Add model/profile-specific key definitions; do not infer Settings keycodes from brand alone.
+3. Merge launcher config with conflict detection and preserve unknown/user keys.
+4. Add compare-and-set accessibility activation and rollback.
+5. Add property tests for accessibility preservation and config merge.
+6. Keep the feature unavailable in production until the compatibility matrix is populated and physical tests confirm Settings, TV/Guide, volume repeat, reboot persistence, and disable/undo behavior.
