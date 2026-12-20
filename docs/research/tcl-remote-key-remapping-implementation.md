@@ -107,9 +107,9 @@ There is no automatic accessibility enable, append, remove, disable or rollback 
 
 The implementation audit confirms that the typed operations are usable building blocks, but not a complete transaction:
 
-- `Op.AccessibilityAdd(expected, component)` renders a TV-side read/compare/write. It appends only when the raw list still equals the expected value; otherwise it exits with the list-changed error. Its verifier checks the exact resulting list.
-- `Op.AccessibilityRemove(expected, component)` uses the same compare-and-set pattern when `expected` is non-null. The phone computes the exact list with only our component removed; all other entries and their order remain unchanged.
-- `Op.AccessibilityRemove(null, component)` and the inverse generated for `AccessibilityAdd` use a TV-side dynamic removal. This is suitable for the existing HomeHelper undo path, but it is not the strict expected-value CAS required for a new TCL transaction. A TCL disable/rollback must use a fresh list read and an explicit expected-value removal, or introduce a stronger typed operation if the read/write race cannot be closed.
+- `Op.AccessibilityAdd(expected, component)` renders a TV-side read/compare/write. It appends only when the raw list equals the expected value at the time of the read; another writer can still race before the write. Its verifier checks the exact resulting list.
+- `Op.AccessibilityRemove(expected, component)` uses the same non-atomic read/compare/write pattern when `expected` is non-null. The phone computes the exact list with only our component removed; all other entries and their order remain unchanged.
+- `Op.AccessibilityRemove(null, component)` and the inverse generated for `AccessibilityAdd` use a TV-side dynamic removal. This is suitable for the existing HomeHelper undo path, but it is not the strict expected-value CAS required for a new TCL transaction. This does not provide a safe TCL disable/rollback operation; the TCL feature does not execute it.
 - The existing renderer's `SettingsPut` is a plain settings write followed by a read-back verifier. It has no expected-old-value compare-and-set. Therefore it must not be described as transaction-safe for changing `accessibility_enabled` under concurrent user or third-party changes.
 - The planner's HomeHelper gate is currently hard-coded to the Haier MatrixTV EE profile. The low-level service-list operations are not TCL-authorized, and the HomeHelper watchdog/rollback includes Home-specific actions. Neither that gate nor that flow can be repurposed as implicit TCL support.
 
@@ -160,7 +160,7 @@ The previous audit used the phrase compare-and-set for the existing accessibilit
 
 Likewise, a config digest check followed by a normal file replacement is not an atomic compare-and-swap against writers that do not honor a shared lock. Atomic rename only guarantees that readers do not observe a partially written file.
 
-Therefore the existing `AccessibilityAdd` / `AccessibilityRemove` and `PushAsset` operations are not sufficient to satisfy a strict no-lost-update contract for TCL. Do not connect the prototype policies to a production plan yet. A future implementation must obtain a genuinely supported transaction boundary, or move service enablement to an explicit user action in Android Accessibility settings and avoid claiming automatic race-free mutation. It must not silently switch the global accessibility flag.
+Therefore the existing `AccessibilityAdd` / `AccessibilityRemove` and `PushAsset` operations are not sufficient to satisfy a strict no-lost-update contract for TCL. The final accessibility policy is already decided: manual user enablement plus read-only verification; no automatic service-list or global-flag mutation. Config writing remains blocked until a genuinely enforceable writer boundary exists.
 
 
 ## Revised accessibility prototype boundary
@@ -170,20 +170,21 @@ The initial pure policy prototype modeled the list that a future automatic appen
 The ownership-aware rollback arithmetic is retained only as a pure research model. It must not be executed against Settings until a platform-supported transaction boundary eliminates the check-then-write race. This supersedes the earlier description of the prototype as a candidate for an automatic service-list append.
 
 
-## Typed operation proposal and concurrency boundary (design only)
+## Typed overlay operation proposal and concurrency boundary (design only)
 
-The operation vocabulary in `:core:model` and `:core:ops` is explicitly frozen. The source comments require a one-paragraph RFC and Fable sign-off before changing it. No new `Op` has been added by this branch. The following is the proposed narrow extension, not an implementation commitment:
+The operation vocabulary in `:core:model` and `:core:ops` is explicitly frozen. The source comments require a one-paragraph RFC and Fable sign-off before changing it. No new `Op` has been added by this branch.
 
-1. **Conditional secure-setting write.** A typed operation restricted to `SettingKey.ACCESSIBILITY_ENABLED` carries an expected old value and a replacement value. Its renderer must read the secure setting, refuse on mismatch, write the replacement, and read it back. The journal must retain expected, written and prior values. Undo must use the same operation in reverse (expected = the value written by this run; replacement = the prior value), never a plain `SettingsPut`.
-2. **Conditional overlay replacement.** A typed operation carries the config path, expected current digest (including an explicit absent-file state), the proposed blob/digest, and a durable backup reference for the exact prior bytes. It stages the proposed bytes before touching the live file, checks the live digest immediately before replacement, writes via the selected route, and verifies the written digest. Undo checks that the live digest still equals this run's written digest before restoring the backup or removing a newly-created file.
-3. **Write-ahead ownership.** The journal must record enough information before the TV-side mutation to recover after process death: old state, intended new state, backup identity and operation phase. A backup must be content-addressed, durable and retained until a terminal journal record; a digest alone cannot restore bytes.
-4. **Conflict semantics.** A mismatch before a write is a conflict and must stop activation. A mismatch during undo must preserve the newer TV state and report that rollback was blocked; it must not retry with a stale snapshot. A process restart must resume or reconcile the same transaction, not construct a fresh inverse from incomplete state.
+The only operation still under consideration is a narrowly scoped conditional overlay replacement. It would carry the config path, expected current digest (including an explicit absent-file state), proposed blob/digest, and durable backup reference for the exact prior bytes. It must stage proposed bytes before touching the live file, use one enforceable TV-side writer boundary, verify the written digest, and restore only while the live digest still equals the digest written by this transaction.
+
+The journal must record enough information before mutation to recover after process death: old state, intended new state, backup identity and operation phase. A backup must be durable and retained until a terminal journal record; a digest alone cannot restore bytes.
+
+A mismatch before a write is a conflict and must stop activation. A mismatch during undo must preserve the newer TV state and report that rollback was blocked. A process restart must reconcile the same transaction, not construct a fresh inverse from incomplete state.
 
 ### Important limitation: shell-level compare is not a true atomic CAS
 
-Android's shell settings commands and the launcher's current ThemeProvider interface do not expose a transactional compare-and-swap primitive. A single typed shell invocation can reduce the race window by performing read, compare, write and read-back in one process, but another privileged writer can still race between compare and write. The same limitation applies to a file digest check followed by a provider write. Therefore the proposed operations can provide guarded, conflict-aware best-effort semantics, not a mathematical guarantee against every concurrent writer.
+Android shell settings commands and the launcher's current ThemeProvider interface do not expose a transactional compare-and-swap primitive. A single typed shell invocation can reduce the race window by performing read, compare, write and read-back in one process, but another privileged writer can still race between compare and write. The same limitation applies to a file digest check followed by a provider write.
 
-Production activation must not be described as fully atomic unless a TV-side provider/agent API with real serialization or CAS is introduced and verified. If that cannot be provided, the feature must either remain opt-in with a clearly stated concurrency limitation and conservative recovery, or remain unimplemented. This is especially important for global accessibility state, which affects every accessibility service, not just this launcher.
+The current external config path has additional supported writers outside ThemeProvider: the shipped theme scripts delete the destination and fall back to direct shell copy. A provider-local lock cannot serialize those writers. The candidate internal-storage canonical file and migration approach are documented in `RFC-TCL-TRANSACTION-OPS.md`. Until one enforceable writer boundary is demonstrated, no production config write is authorized.
 
 ### Existing journal and recovery implications
 
