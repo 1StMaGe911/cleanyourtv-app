@@ -978,7 +978,7 @@ class SetupMachine(
         val possible = block == HomeBlock.NONE && !helper
         val inputKeySupported = when (res) {
             is ProfileResolution.Exact -> res.profile.platform == Platform.ANDROID_TV
-            is ProfileResolution.BrandSureSet -> res.sureSet.isNotEmpty() && res.sureSet.all { it.platform == Platform.ANDROID_TV }
+            is ProfileResolution.BrandSureSet -> false
             is ProfileResolution.None -> false
         }
         val choices = Choices(

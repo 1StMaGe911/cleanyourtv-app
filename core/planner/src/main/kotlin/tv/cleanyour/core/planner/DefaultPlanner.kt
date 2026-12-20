@@ -262,7 +262,7 @@ class DefaultPlanner(
             val choices = req.choices
             val inputKeySupported = when (val r = req.resolution) {
                 is ProfileResolution.Exact -> r.profile.platform == Platform.ANDROID_TV
-                is ProfileResolution.BrandSureSet -> r.sureSet.isNotEmpty() && r.sureSet.all { it.platform == Platform.ANDROID_TV }
+                is ProfileResolution.BrandSureSet -> false
                 is ProfileResolution.None -> false
             }
             val covered = mutableSetOf<PackageName>()
