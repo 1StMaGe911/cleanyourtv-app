@@ -188,12 +188,9 @@ The operation, backup identity and expected/written digests must survive process
 
 ## Pure accessibility policy prototype (not wired into plans)
 
-A planner-local, side-effect-free `TclAccessibilityPolicy` now models the preconditions for a future HomeKeyService activation. It preserves a readable existing service list, refuses malformed/full lists, refuses to turn global accessibility on when any unrelated service is listed, refuses an already-listed-but-globally-off state rather than silently changing it, and treats unknown global-setting values as unsafe. The policy returns the exact expected and resulting service-list strings for a future CAS operation.
+The current `TclAccessibilityPolicy` is a refusal-first gate. It accepts only the already-active state (our HomeKeyService is listed and global accessibility is already on); otherwise it refuses. It does not create Ops, append the service, enable the global setting or change production behavior. The user must enable the service manually in TV settings before a future feature could use it.
 
-Nine unit tests cover empty/off, empty/on, preserving another reader, unsafe global enablement, already-listed states, malformed/full lists, unknown setting values and full component names. This is deliberately not connected to `DefaultPlanner`, creates no `Op`, writes no settings and changes no production behavior. It also intentionally has no global accessibility-off rollback: the current `SettingsPut` operation cannot conditionally restore that global flag.
-
-The policy prototype now also models ownership-aware service-list rollback. It produces a compare-and-set removal only when the transaction demonstrably appended the service to the exact prior list and the TV still has the exact list written by that transaction. If the user or another app has changed the list, it returns a conflict instead of overwriting the newer value; if the service was already present before activation, it returns `NotOwned` and will not remove it. Four more unit tests cover these cases. This still does not switch the global accessibility flag off and is not wired into execution.
-
+The older service-list append/rollback calculations remain only as historical pure tests. They are not authorization to execute a SettingsProvider read/compare/write sequence: that sequence is not an atomic compare-and-set against Settings UI or third-party writers. The global accessibility switch is never changed by this TCL feature.
 
 ## Pure overlay ownership policy prototype (not wired into plans)
 
@@ -252,18 +249,9 @@ The write-ahead journal forces each record to disk before append returns, and ea
 No planner wiring, operation vocabulary change, or TV-side write has been made as part of this design note.
 
 
-## Pure global accessibility ownership policy prototype (not wired into plans)
+## Global accessibility switch: no automatic mutation
 
-A third planner-local policy, `TclAccessibilitySettingPolicy`, now describes when a future transaction may restore the global `accessibility_enabled` value:
-
-- It restores only when the transaction recorded that it wrote `1`, the prior value was explicitly `0` or unset, and the current value is still `1`.
-- It never turns off accessibility that was already on before activation.
-- It leaves accessibility enabled if any valid accessibility service remains in the service list after our service is removed.
-- Unknown values, malformed service lists and a changed global value are conflicts.
-
-Seven JVM tests cover explicit-off restoration, restoring an unset prior value, pre-existing enabled state, unrelated remaining services, user changes, malformed state and lack of transaction ownership.
-
-This is a policy model, not an executor guarantee. Android's ordinary `settings get` followed by `settings put/delete` is not a provider-level atomic compare-and-set. A future typed operation can narrow the race by reading and validating immediately before writing, but must document the residual race unless the platform exposes a genuine atomic primitive. It must not be marketed as fully atomic merely because the operation is represented by one planner step.
+A separate pure policy briefly modelled restoring the global accessibility flag. It has been removed because the product decision is stricter: this feature must never write that TV-wide setting. The flag is not feature-owned, and SettingsProvider does not expose a true atomic compare-and-set through the current shell command path.
 
 ### Combined rollback order
 
@@ -271,10 +259,10 @@ The eventual TCL disable/rollback sequence must be ownership-aware and ordered:
 
 1. Re-read the current config digest and restore/remove `config.json` only if it still matches the transaction's written digest; use the durable exact-byte backup, not a reconstructed JSON document.
 2. Re-read the accessibility service list and remove only our service with an expected-value guard; preserve all other entries and their order.
-3. Re-read the global accessibility flag and service list. Restore the prior global flag only if this transaction changed it, the current flag still equals the written value, and no other enabled service remains.
-4. Verify each resulting value and record conflicts without overwriting user changes.
+3. Verify the service-list result and config digest; never change the global accessibility flag.
+4. Record conflicts without overwriting user changes.
 
-A crash between any two steps must be recoverable from a durable transaction record. If the current state cannot prove ownership, leave it unchanged and report a conflict. All three policy objects are prototypes only; none is wired into the production planner or engine.
+A crash between any two steps must be recoverable from a durable transaction record. If the current state cannot prove ownership, leave it unchanged and report a conflict. The config digest policy and service-list ownership model are prototypes only; neither is wired into the production planner or engine.
 
 
 ## Safety decision: TCL must not toggle the TV-wide accessibility switch
