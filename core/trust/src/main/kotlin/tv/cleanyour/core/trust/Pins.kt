@@ -20,27 +20,27 @@ object TrustRoots {
     fun indexVerifier(): MinisignIndexVerifier = MinisignIndexVerifier(indexRoot, keysFloor = BUNDLED_KEYS_SEQUENCE)
 }
 
-// The launcher APK bundled in the phone app (D13, Q1): upstream github.com/Gathin23/cleanyourtv at
+// The launcher APK bundled in the phone app (D13, Q1): maintained fork github.com/1StMaGe911/cleanyourtv at
 // main after v3.0.0, commit b06ab21 (third_party/cleanyourtv), launcher 3.0 (versionCode 9),
-// `assembleRelease` twice, both re-signed with the dedicated launcher release key and compared by
+// `assembleRelease` twice, both re-signed with the shared Clean Your TV app signing key and compared by
 // scripts/build-launcher-on-forge.sh (docs/history/reviews/LAUNCHER-300-build-output.txt). The
 // verifyLauncherPin task (part of :core:trust check and of :android:platform preBuild) fails the
 // build when the asset differs.
 object PinnedLauncher {
     const val ASSET_NAME = "cleanyourtv-launcher.apk"
-    const val UPSTREAM_COMMIT = "b06ab21105c49900cb1ed76b24414dba1e21d0db"
+    const val UPSTREAM_COMMIT = "61a61c8d1ca95f4994782da778dfa01d742dd450"
     const val PACKAGE = "com.gathin.tvhome"
     const val VERSION_CODE = 9L
     const val VERSION_NAME = "3.0"
-    const val SIZE = 540_541L
-    const val SHA256 = "9fcc21c0eb81548c2432b3bf89c1d9c6b6ad17dcf7f7fc2e8d90d7ccbea7d60e"
+    const val SIZE = 536_445L
+    const val SHA256 = "e93dff2215374ae13229488d1021b7224f7aea39b555c250878a9ff500cc4c71"
     // SHA-256 of the signing certificate (DER), "O=cleanyourtv, CN=Clean Your TV launcher", v2 and v3.
-    const val SIGNER_SHA256 = "576418154bec6505bfc709ccaa6ae85b6e09d98eb89f4a25147ca1b4b0505132"
+    const val SIGNER_SHA256 = "c065343f2ef1f7d5b2d2b92addb0d3efc46eb27ebeae6064103ee69f90cece01"
 }
 
 // The TV curtain bundled in the phone app (RFC-CURTAIN-1): module :tv:curtain of this repo, built
 // twice and compared, then signed with the launcher release key by scripts/build-curtain-on-forge.sh.
-// One signer to pin: SIGNER_SHA256 is the launcher's. The verifyCurtainPin task (part of :core:trust
+// The curtain keeps its own pinned signing certificate, independent of the launcher. The verifyCurtainPin task (part of :core:trust
 // check and of :android:platform preBuild) fails the build when the asset differs.
 object PinnedCurtain {
     const val ASSET_NAME = "cleanyourtv-curtain.apk"
@@ -51,7 +51,7 @@ object PinnedCurtain {
     const val VERSION_NAME = "0.1"
     const val SIZE = 65_955L
     const val SHA256 = "eb21e112c97121a3ed7f4db1c7fbf2169bc172a14bb3f8ca781079de4651662e"
-    const val SIGNER_SHA256 = PinnedLauncher.SIGNER_SHA256
+    const val SIGNER_SHA256 = "576418154bec6505bfc709ccaa6ae85b6e09d98eb89f4a25147ca1b4b0505132"
 }
 
 // LauncherPin over the BlobStore's bundled asset. bundled() refuses an asset whose bytes are not the
