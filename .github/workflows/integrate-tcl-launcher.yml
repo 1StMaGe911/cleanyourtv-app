@@ -37,8 +37,8 @@ jobs:
           curl -fL "$APK_URL" -o "$RUNNER_TEMP/launcher/launcher.apk"
           echo "$EXPECTED_SHA  $RUNNER_TEMP/launcher/launcher.apk" | sha256sum -c -
           set +o pipefail
-yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-set -o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          set -o pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" >/dev/null
           BT="$ANDROID_HOME/build-tools/35.0.0"
           "$BT/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/launcher/launcher.apk" | tee "$RUNNER_TEMP/launcher/signing.txt"
