@@ -81,10 +81,11 @@ jobs:
           set -euo pipefail
           docker build -t cyt-build -f docker/repro/Dockerfile docker/repro
           mkdir -p "$RUNNER_TEMP/build"
-          docker run --rm --memory 6g -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/build:/out" cyt-build bash -euc '
-            cd /src
-            scripts/repro-build.sh /out
-          '
+          mkdir -p "$RUNNER_TEMP/gradle"
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          docker run --rm --memory 6g -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/build:/out" -v "$RUNNER_TEMP/gradle:/gradle" \
+            -w /src cyt-build bash -euc 'scripts/repro-build.sh /out'
 
       - name: Commit integrated launcher, trust pin and submodule pointer
         run: |
