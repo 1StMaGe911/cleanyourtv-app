@@ -74,6 +74,19 @@ jobs:
               if old not in s:
                   raise SystemExit(f"Expected pin not found: {old}")
               s = s.replace(old, new, 1)
+          curtain_signer = "const val SIGNER_SHA256 = PinnedLauncher.SIGNER_SHA256"
+          if s.count(curtain_signer) != 1:
+              raise SystemExit("Expected exactly one shared curtain signer reference")
+          s = s.replace(
+              curtain_signer,
+              'const val SIGNER_SHA256 = "576418154bec6505bfc709ccaa6ae85b6e09d98eb89f4a25147ca1b4b0505132"',
+              1,
+          )
+          s = s.replace(
+              "One signer to pin: SIGNER_SHA256 is the launcher's.",
+              "The curtain keeps its own pinned signing certificate, independent of the launcher.",
+              1,
+          )
           s = s.replace("upstream github.com/Gathin23/cleanyourtv", "maintained fork github.com/1StMaGe911/cleanyourtv", 1)
           s = s.replace("launcher 3.0 (versionCode 9)", "launcher 3.0 (versionCode 9)", 1)
           s = s.replace("dedicated launcher release key", "shared Clean Your TV app signing key", 1)
