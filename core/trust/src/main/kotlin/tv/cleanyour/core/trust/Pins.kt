@@ -21,8 +21,8 @@ object TrustRoots {
 }
 
 // The launcher APK bundled in the phone app (D13, Q1): maintained fork github.com/1StMaGe911/cleanyourtv at
-// main after v3.0.0, commit b06ab21 (third_party/cleanyourtv), launcher 3.0 (versionCode 9),
-// `assembleRelease` twice, both re-signed with the shared Clean Your TV app signing key and compared by
+// patched pinned baseline commit 61a61c8 (third_party/cleanyourtv), launcher 3.0 (versionCode 9),
+// `assembleRelease` twice, signed with the launcher signing key and compared by
 // scripts/build-launcher-on-forge.sh (docs/history/reviews/LAUNCHER-300-build-output.txt). The
 // verifyLauncherPin task (part of :core:trust check and of :android:platform preBuild) fails the
 // build when the asset differs.
@@ -39,8 +39,8 @@ object PinnedLauncher {
 }
 
 // The TV curtain bundled in the phone app (RFC-CURTAIN-1): module :tv:curtain of this repo, built
-// twice and compared, then signed with the launcher release key by scripts/build-curtain-on-forge.sh.
-// The curtain keeps its own pinned signing certificate, independent of the launcher. The verifyCurtainPin task (part of :core:trust
+// twice and compared, then signed with its separately pinned curtain key by scripts/build-curtain-on-forge.sh.
+// Its signing certificate is intentionally independent of the launcher. The verifyCurtainPin task (part of :core:trust
 // check and of :android:platform preBuild) fails the build when the asset differs.
 object PinnedCurtain {
     const val ASSET_NAME = "cleanyourtv-curtain.apk"
