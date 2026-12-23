@@ -21,9 +21,6 @@ jobs:
           submodules: true
           fetch-depth: 0
 
-      - name: Install Android tools
-        uses: android-actions/setup-android@v3
-
       - name: Download and verify the signed launcher
         env:
           APK_URL: https://github.com/1StMaGe911/Tv-apk-installer/releases/download/launcher-candidate-20261223-1/cleanyourtv-launcher-signed.apk
