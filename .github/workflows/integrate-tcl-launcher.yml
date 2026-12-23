@@ -2,6 +2,11 @@ name: Integrate signed TCL launcher
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/integrate-tcl-launcher.yml
 
 permissions:
   contents: write
